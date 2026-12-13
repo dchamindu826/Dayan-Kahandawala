@@ -25,8 +25,9 @@ function sameSite(req: NextRequest, host: string) {
   const from = req.headers.get("origin") || req.headers.get("referer");
   if (!from) return req.headers.get("sec-fetch-site") !== "cross-site";
   try {
-    const h = new URL(from).hostname.toLowerCase();
-    return h === host || EXTRA_ORIGINS.includes(h) || (ROOT !== "" && (h === ROOT || h.endsWith(`.${ROOT}`)));
+    const u = new URL(from);
+    const h = u.hostname.toLowerCase();
+    return h === host || EXTRA_ORIGINS.includes(u.host.toLowerCase()) || EXTRA_ORIGINS.includes(h) || (ROOT !== "" && (h === ROOT || h.endsWith(`.${ROOT}`)));
   } catch {
     return false;
   }
