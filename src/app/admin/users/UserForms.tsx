@@ -106,7 +106,7 @@ function TempPassword({ state, close }: { state: NonNullable<FormResult>; close:
     <div>
       <div className="alert ok">{state.message}</div>
       <p style={{ color: "var(--muted)", marginBottom: 6 }}>One-time password (shown only now — give it to the user):</p>
-      <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: ".04em", padding: "14px 16px", borderRadius: 12, background: "#fff", border: "1px dashed var(--brand-2)", userSelect: "all" }}>
+      <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: ".04em", padding: "14px 16px", borderRadius: 12, background: "var(--field)", border: "1px dashed var(--brand-2)", userSelect: "all" }}>
         {state.tempPassword}
       </div>
       <div className="form-foot">

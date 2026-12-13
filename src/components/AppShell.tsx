@@ -7,6 +7,7 @@ import ConnectionBadge from "./ConnectionBadge";
 import Icon, { type IconName } from "./Icons";
 export { Hero, Stat } from "./Blocks";
 import SideNav, { type SideEntry, type SideLeaf } from "./SideNav";
+import ThemeSwitch from "./ThemeSwitch";
 import "./app-shell.css";
 
 type Perm = string | string[];
@@ -82,6 +83,7 @@ export default function AppShell({
               </span>
             </summary>
             <div className="me-menu">
+              <ThemeSwitch />
               {others.map((s) => (
                 <a key={s} href={systemHome(s)}>
                   <Icon name={OTHER_ICON[s]} size={16} /> Open {SYSTEMS[s].label}

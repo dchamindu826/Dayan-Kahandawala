@@ -18,6 +18,7 @@ def scan(pg,code):
 now=datetime.datetime.now(datetime.UTC)+datetime.timedelta(hours=5,minutes=30)
 dow=(now.weekday()+1)%7
 st=(now-datetime.timedelta(minutes=10)).strftime("%H:%M"); en=(now+datetime.timedelta(minutes=80)).strftime("%H:%M")
+if en<=st: en="23:59"  # late at night the end would wrap past midnight
 other=(dow+3)%7
 with sync_playwright() as p:
     br=p.chromium.launch(); A=br.new_context(bypass_csp=True, viewport={"width":1400,"height":1000}); a=A.new_page(); login(a)

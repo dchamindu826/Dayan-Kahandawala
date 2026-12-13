@@ -50,7 +50,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
                   <td>
                     <div style={{ display: "grid", gap: 4 }}>
                       <span style={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{lkr(r.collected)}</span>
-                      <span className="track" style={{ height: 6, borderRadius: 3, background: "rgba(60,30,80,.06)", overflow: "hidden" }}><i style={{ display: "block", height: "100%", width: `${(r.collected / max) * 100}%`, background: "#8a4b9e", borderRadius: 3 }} /></span>
+                      <span className="track" style={{ height: 6, borderRadius: 3, background: "var(--line)", overflow: "hidden" }}><i style={{ display: "block", height: "100%", width: `${(r.collected / max) * 100}%`, background: "#8a4b9e", borderRadius: 3 }} /></span>
                     </div>
                   </td>
                   <td className="num">{lkr(r.dueCents)}</td>

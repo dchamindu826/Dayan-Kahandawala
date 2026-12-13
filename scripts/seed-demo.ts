@@ -14,6 +14,8 @@
  * Bills, returns, attendance and fees go through the same code the devices use
  * when they sync, so income, audit trail and loyalty points are all real.
  *
+ * Run again on a seeded demo database it also adds the demo costume photos if missing.
+ *
  * Safety: it adds no data if the database already has costumes, bills or students
  * (it is for a demo database, never for the studio's live data). Run again on a
  * seeded demo database, it only resets the demo sign-ins' password.
@@ -22,6 +24,8 @@
  * The demo password is printed at the end. Set DEMO_PASSWORD to choose it.
  */
 import { randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import bcrypt from "bcryptjs";
 import { eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "../src/db";
@@ -93,6 +97,29 @@ function demoPassword() {
   return p;
 }
 
+/** Demo photos (scripts/demo-photos) for sets that have none: "<category code>-<set code>" -> file. */
+const PHOTOS: Record<string, { file: string; width: number; height: number }> = {
+  "KAN-A": { file: "kandyan-a.jpg", width: 474, height: 748 },
+  "KAN-B": { file: "kandyan-b.jpg", width: 473, height: 748 },
+  "SAB-A": { file: "sabaragamuwa-a.jpg", width: 473, height: 748 },
+};
+async function attachPhotos(userId: string | null) {
+  const rows = await db
+    .select({ id: schema.costumeSets.id, set: schema.costumeSets.code, cat: schema.costumeCategories.code, photoId: schema.costumeSets.photoId })
+    .from(schema.costumeSets)
+    .innerJoin(schema.costumeCategories, eq(schema.costumeSets.categoryId, schema.costumeCategories.id));
+  let n = 0;
+  for (const r of rows) {
+    const ph = PHOTOS[`${r.cat}-${r.set}`];
+    if (!ph || r.photoId) continue;
+    const bytes = readFileSync(join(__dirname, "demo-photos", ph.file));
+    const [m] = await db.insert(schema.media).values({ mime: "image/jpeg", bytes, width: ph.width, height: ph.height, createdBy: userId }).returning({ id: schema.media.id });
+    await db.update(schema.costumeSets).set({ photoId: m.id, updatedAt: new Date() }).where(eq(schema.costumeSets.id, r.id));
+    n++;
+  }
+  return n;
+}
+
 // ---------------------------------------------------------------- main
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set");
@@ -108,6 +135,8 @@ async function main() {
       await db.update(schema.users).set({ passwordHash: hash, active: true, mustChangePassword: false, updatedAt: new Date() }).where(inArray(schema.users.phone, DEMO_PHONES));
       await db.delete(schema.loginAttempts).where(inArray(schema.loginAttempts.phone, DEMO_PHONES));
       await db.delete(schema.sessions).where(inArray(schema.sessions.userId, demo.map((u) => u.id)));
+      const added = await attachPhotos(demo.find((u) => u.phone === "0770000000")?.id ?? null);
+      if (added) console.log(`✓ added ${added} costume photo${added > 1 ? "s" : ""}`);
       console.log(`
 Demo data is already in this database, so only the demo sign-ins were reset.
 New password for all of them: ${password}
@@ -203,7 +232,8 @@ ${demo.map((u) => `  ${u.phone}  ${u.name}`).sort().join("\n")}
     jewelleryParts.push(part);
   }
   await db.update(schema.stockBatches).set({ totalCents: batchTotal }).where(eq(schema.stockBatches.id, batch.id));
-  console.log("✓ costumes and stock");
+  await attachPhotos(owner.id);
+  console.log("✓ costumes, photos and stock");
 
   // ---- customers and bills (oldest first, returning pieces before they are needed again)
   const customers = Array.from({ length: 45 }, (_, i) => ({ nic: nic(i), name: person(), phone: phone(), fbFollower: rnd() < 0.4 }));

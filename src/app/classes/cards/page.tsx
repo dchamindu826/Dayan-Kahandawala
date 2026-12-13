@@ -35,8 +35,8 @@ export default async function Cards({ searchParams }: { searchParams: Promise<{ 
         <h1 style={{ margin: 0, fontSize: 26 }}>Class cards</h1>
         <span className="chip">{rows.length} cards</span>
         <div className="seg">
-          <a href={q("")} className={thermal ? "" : "on"} style={{ padding: "6px 12px", borderRadius: 9, textDecoration: "none", fontWeight: 600, fontSize: 13, color: thermal ? "var(--muted)" : "var(--brand)", background: thermal ? "transparent" : "#fff" }}>A4 sheet (cut out)</a>
-          <a href={q("thermal")} className={thermal ? "on" : ""} style={{ padding: "6px 12px", borderRadius: 9, textDecoration: "none", fontWeight: 600, fontSize: 13, color: thermal ? "var(--brand)" : "var(--muted)", background: thermal ? "#fff" : "transparent" }}>80 mm printer</a>
+          <a href={q("")} className={thermal ? "" : "on"} style={{ padding: "6px 12px", borderRadius: 9, textDecoration: "none", fontWeight: 600, fontSize: 13, color: thermal ? "var(--muted)" : "var(--brand)", background: thermal ? "transparent" : "var(--card)" }}>A4 sheet (cut out)</a>
+          <a href={q("thermal")} className={thermal ? "on" : ""} style={{ padding: "6px 12px", borderRadius: 9, textDecoration: "none", fontWeight: 600, fontSize: 13, color: thermal ? "var(--brand)" : "var(--muted)", background: thermal ? "var(--card)" : "transparent" }}>80 mm printer</a>
         </div>
         <span style={{ marginLeft: "auto" }}><PrintButton label="Print cards" /></span>
       </div>
