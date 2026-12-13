@@ -11,6 +11,7 @@
     "db:migrate": "node --env-file=.env ./node_modules/.bin/drizzle-kit migrate",
     "db:studio": "node --env-file=.env ./node_modules/.bin/drizzle-kit studio",
     "create-admin": "tsx --env-file=.env scripts/create-admin.ts",
+    "seed-demo": "tsx --conditions=react-server --env-file=.env scripts/seed-demo.ts",
     "typecheck": "tsc --noEmit",
     "test:e2e": "tests/e2e/run.sh",
     "loadtest": "node --env-file-if-exists=.env scripts/loadtest.mjs",

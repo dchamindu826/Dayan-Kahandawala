@@ -60,6 +60,7 @@ src/lib/live.ts           LISTEN/NOTIFY live updates for POS and Classes
 src/app/pos, /classes     installable app shells (manifest + service worker)
 public/sw.js              offline cache
 scripts/create-admin.ts   first super admin
+scripts/seed-demo.ts      demo data and demo sign-ins (empty demo database only)
 drizzle/                  SQL migrations
 ```
 
@@ -175,6 +176,21 @@ PostgreSQL, builds and starts the app (first time ~5 min). Then in its terminal 
 `npm run create-admin` once, open the **PORTS** tab, right-click port 3000 → **Port visibility → Public**,
 and share that address (`…-3000.app.github.dev/login`). It stops when idle (30 min by default)
 and the free quota is about 60 hours a month, so it is for demos, not for the studio's daily use.
+
+To show every screen with data, run `npm run seed-demo` once on the empty demo database. It adds
+two branches, costumes and QR pieces, bills (returned, open and late), classes on every day,
+students, attendance, fees and expenses, plus these sign-ins (the password is printed at the end;
+set `DEMO_PASSWORD` to choose it):
+
+| Mobile | Sees |
+|---|---|
+| 0770000000 | Everything (super admin) |
+| 0770000001 | Costume POS only |
+| 0770000002 | Class dashboard only |
+| 0770000003 | Branch manager: POS, classes, income and expenses |
+
+It refuses to run on a database that already has costumes, bills or students, and demo students
+have SMS switched off. Never run it on the studio's live server.
 
 ### Free, no card: Render + Neon (for now)
 1. **neon.com** → sign up (GitHub login) → new project, region Singapore → copy the
