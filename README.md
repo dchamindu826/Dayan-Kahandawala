@@ -154,16 +154,22 @@ Load test (use a copy of the database): `npm run loadtest -- http://localhost:30
 Measured on a 2-core machine: 40 devices — syncs p95 49–113 ms, 0 errors;
 120 devices — syncs p95 69–198 ms, page loads p95 286 ms, 0 errors, 9,595 live updates delivered.
 
-## Production server (later)
+## Putting it online
 
-- Ubuntu + Node 22 + PostgreSQL 16 + Nginx; app built with `npm run build`, run by `ops/systemd/dayan-app.service`
-  (or the `Dockerfile`).
-- DNS: `A` records for `dayankahandawaladance.com`, `pos.`, `class.`, `admin.` → server IP.
-- One Nginx site for all four hosts → `localhost:3000`, with `proxy_set_header Host $host;`
-  and `X-Forwarded-For`; SSL from Let's Encrypt (`certbot --nginx -d … -d pos.… -d class.… -d admin.…`).
-- `.env` on the server: `NEXT_PUBLIC_ROOT_DOMAIN=dayankahandawaladance.com`, `COOKIE_DOMAIN=.dayankahandawaladance.com`,
-  then rebuild (the `NEXT_PUBLIC_` value is baked in at build time).
-- Daily `pg_dump` backup off the server.
+**One command on a fresh Ubuntu 22.04/24.04 server** (x86 or ARM, e.g. Oracle Always Free):
+```bash
+curl -fsSL https://raw.githubusercontent.com/dchamindu826/Gayan-Kahandawala/main/ops/setup-server.sh -o setup.sh
+sudo DOMAIN=yourname.duckdns.org EMAIL=you@gmail.com bash setup.sh
+```
+It installs Node 22, PostgreSQL, Nginx and free HTTPS (Let's Encrypt), creates the database and
+`.env` (random passwords), builds, starts the app (`dayan-app` service), turns on nightly backups,
+opens ports 80/443, and asks for the first admin. Addresses: `DOMAIN/login`, `pos.DOMAIN`,
+`class.DOMAIN`, `admin.DOMAIN`.
+
+- Updates: `sudo bash /opt/dayan/ops/deploy.sh` (backs up first, then pulls, builds, migrates, restarts).
+- Moving to the real VPS and `dayankahandawaladance.com`: `ops/MIGRATE.md`.
+- Vercel and similar "serverless" hosts are not suitable: the live updates, SMS sending and
+  background jobs need a server that keeps running.
 
 ## Phases
 
@@ -172,4 +178,4 @@ Measured on a 2-core machine: 40 devices — syncs p95 49–113 ms, 0 errors;
 3. ✅ POS: stock in with photos & QR labels, punch out/in, deposits & damages, customers by NIC, loyalty, offline sync, live updates
 4. ✅ Classes: time table, QR class cards, offline student portal, attendance, fees + 80 mm receipts, reports, salaries, Dialog eSMS
 5. ✅ Hardening: security headers, backups with tested restore, health monitoring, load test, one-command test suite
-6. Go live on the new server
+6. Go live: free server now (`ops/setup-server.sh`), real VPS + domain later (`ops/MIGRATE.md`)
