@@ -9,6 +9,9 @@ import {
   serial,
   primaryKey,
   index,
+  uniqueIndex,
+  date,
+  bigint,
 } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
 
@@ -136,3 +139,59 @@ export const userBranchesRelations = relations(userBranches, ({ one }) => ({
   branch: one(branches, { fields: [userBranches.branchId], references: [branches.id] }),
 }));
 export const branchesRelations = relations(branches, ({ many }) => ({ users: many(userBranches) }));
+
+// ---------------------------------------------------------------------------
+// Phase 2 — money in and out
+// Amounts are whole cents (Rs. 1,250.50 = 125050) so totals never round wrongly.
+// Entries are never deleted: a wrong entry is voided with a reason (kept for audit).
+// ---------------------------------------------------------------------------
+
+/** "manual" = typed in the Admin panel. The others are written automatically by POS / Classes. */
+export const INCOME_SOURCES = ["pos_rent", "pos_damage", "pos_other", "class_fee", "manual"] as const;
+export const PAYMENT_METHODS = ["cash", "bank", "card", "online"] as const;
+
+export const incomeEntries = pgTable(
+  "income_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    entryDate: date("entry_date", { mode: "string" }).notNull(),
+    branchId: uuid("branch_id").references(() => branches.id, { onDelete: "restrict" }),
+    source: varchar("source", { length: 16, enum: INCOME_SOURCES }).notNull(),
+    description: varchar("description", { length: 200 }).notNull(),
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    method: varchar("method", { length: 10, enum: PAYMENT_METHODS }).notNull().default("cash"),
+    // Link to the POS bill / class fee receipt that created it (Phase 3/4)
+    refType: varchar("ref_type", { length: 24 }),
+    refId: varchar("ref_id", { length: 64 }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidedBy: uuid("voided_by").references(() => users.id, { onDelete: "set null" }),
+    voidReason: varchar("void_reason", { length: 200 }),
+    ...timestamps,
+  },
+  (t) => [
+    index("income_date_idx").on(t.entryDate),
+    index("income_branch_date_idx").on(t.branchId, t.entryDate),
+    uniqueIndex("income_ref_uq").on(t.refType, t.refId),
+  ],
+);
+
+export const expenses = pgTable(
+  "expenses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    entryDate: date("entry_date", { mode: "string" }).notNull(),
+    branchId: uuid("branch_id").references(() => branches.id, { onDelete: "restrict" }),
+    category: varchar("category", { length: 60 }).notNull(),
+    description: varchar("description", { length: 200 }),
+    paidTo: varchar("paid_to", { length: 120 }),
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    method: varchar("method", { length: 10, enum: PAYMENT_METHODS }).notNull().default("cash"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidedBy: uuid("voided_by").references(() => users.id, { onDelete: "set null" }),
+    voidReason: varchar("void_reason", { length: 200 }),
+    ...timestamps,
+  },
+  (t) => [index("expense_date_idx").on(t.entryDate), index("expense_branch_date_idx").on(t.branchId, t.entryDate)],
+);

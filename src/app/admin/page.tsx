@@ -3,12 +3,18 @@ import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { PageHead, Tile } from "@/components/AppShell";
 import { systemLink } from "@/lib/urls";
+import { branchScope, totals } from "@/lib/ledger";
+import { lkr, resolveRange } from "@/lib/money";
 
 export const metadata = { title: "Admin" };
 
 export default async function AdminHome() {
   const user = await requireUser({ system: "admin" });
-  const [[users], [branches], [roles], recent] = await Promise.all([
+  const month = resolveRange({ period: "month" });
+  const today = resolveRange({ period: "today" });
+  const seesMoney = user.permissions.some((p) => p === "admin.income" || p === "admin.expenses" || p === "admin.reports");
+  const scope = branchScope(user);
+  const [[users], [branches], [roles], recent, m, t] = await Promise.all([
     db.select({ n: sql<number>`count(*)::int`, active: sql<number>`count(*) filter (where ${schema.users.active})::int` }).from(schema.users),
     db.select({ n: sql<number>`count(*)::int` }).from(schema.branches),
     db.select({ n: sql<number>`count(*)::int` }).from(schema.roles),
@@ -18,11 +24,21 @@ export default async function AdminHome() {
       .leftJoin(schema.users, eq(schema.auditLog.userId, schema.users.id))
       .orderBy(desc(schema.auditLog.at))
       .limit(8),
+    seesMoney ? totals(month.from, month.to, scope) : null,
+    seesMoney ? totals(today.from, today.to, scope) : null,
   ]);
 
   return (
     <>
       <PageHead title={`Good day, ${user.name.split(" ")[0]}`} sub="Admin overview" />
+      {m && t && (
+        <div className="tiles">
+          <Tile label="Income today" value={lkr(t.income)} hint={`${t.incomeCount} entries`} />
+          <Tile label="Income this month" value={lkr(m.income)} />
+          <Tile label="Expenses this month" value={lkr(m.expenses)} />
+          <Tile label="Net this month" value={<span className={m.net < 0 ? "neg" : ""}>{lkr(m.net)}</span>} hint="Open Reports for details" />
+        </div>
+      )}
       <div className="tiles">
         <Tile label="Users" value={users.n} hint={`${users.active} active`} />
         <Tile label="Branches" value={branches.n} />
@@ -57,7 +73,6 @@ export default async function AdminHome() {
           </table>
         )}
       </div>
-      <p style={{ color: "var(--muted)", fontSize: 13 }}>Income, expenses and reports arrive in Phase 2.</p>
     </>
   );
 }

@@ -46,12 +46,25 @@ src/lib/permissions.ts    systems, permission keys, default roles
 src/lib/urls.ts           subdomain vs local paths
 src/middleware.ts         pos./class./admin. subdomain routing
 src/app/login             sign-in page (animated Kandyan dancer)
-src/app/admin             users, roles & permissions, branches, audit trail
+src/app/admin             users, roles, branches, audit, income, expenses, reports
+src/lib/ledger.ts         money totals + recordIncome() used by POS / Classes
+src/lib/money.ts          Rs. formatting, Sri Lanka date periods
 src/app/pos, /classes     installable app shells (manifest + service worker)
 public/sw.js              offline cache
 scripts/create-admin.ts   first super admin
 drizzle/                  SQL migrations
 ```
+
+## Money (Admin)
+
+- Amounts are stored as whole cents (`amount_cents`), dates as Sri Lanka business dates.
+- Nothing is deleted: a wrong entry is **voided** with a reason, stays visible crossed out,
+  and is left out of every total. Income from the POS / Class dashboard is cancelled there, not in Admin.
+- POS and Classes call `recordIncome()` with a `refType` + `refId` (bill or receipt id), so a
+  sale synced twice from an offline device is only counted once.
+- Users linked to branches only see and add figures for those branches.
+- Reports: period presets or custom dates, branch filter, comparison with the period before,
+  income vs expenses chart (with a table view), CSV download that opens in Excel.
 
 ## Offline and sync plan (POS & Classes)
 
@@ -77,7 +90,7 @@ drizzle/                  SQL migrations
 ## Phases
 
 1. ✅ Sign-in, roles, branches, users, audit, app shells, install support
-2. Admin: income (fed automatically by POS and class fees), expenses, reports by period/branch
+2. ✅ Admin: income (POS and class fees will feed it automatically), expenses, reports by period/branch, CSV export
 3. POS: stock in with photos & QR labels, punch out/in, deposits & damages, customers by NIC, loyalty, offline sync
 4. Classes: time table, QR class cards, student portal, attendance, fees + 80 mm receipts, salaries, Dialog eSMS
 5. Hardening: backups, monitoring, load test
