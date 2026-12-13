@@ -1,0 +1,11 @@
+[Unit]
+Description=Back up the Dayan Kahandawala database every night
+
+[Timer]
+# 2:30 AM Sri Lanka time (server clock in UTC = 21:00 the day before)
+OnCalendar=*-*-* 21:00:00 UTC
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

@@ -4,13 +4,14 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { ALL_PERMISSIONS, systemsFor, type SystemKey } from "./permissions";
 import { loginUrl, systemHome } from "./urls";
 
 export const SESSION_COOKIE = "dk_session";
-const SESSION_DAYS = 14;
+// Counter devices stay signed in for a month; signing out or a password reset ends it
+const SESSION_DAYS = 30;
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -43,6 +44,13 @@ export async function createSession(userId: string) {
   const { ip, userAgent } = await clientInfo();
   await db.insert(schema.sessions).values({ id: sha256(token), userId, expiresAt, ip, userAgent });
   (await cookies()).set(SESSION_COOKIE, token, cookieOptions(expiresAt));
+}
+
+/** After a password change: end every other session of this user, keep the current one. */
+export async function endOtherSessions(userId: string) {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const keep = token ? sha256(token) : "";
+  await db.delete(schema.sessions).where(and(eq(schema.sessions.userId, userId), ne(schema.sessions.id, keep)));
 }
 
 export async function destroySession() {

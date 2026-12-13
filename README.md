@@ -113,9 +113,51 @@ attendance sheets, reports, salaries, SMS settings) need the internet.
 - Teacher salaries: fees collected − each class's institute cut %. "Mark paid" also records an
   Admin expense (category "Teacher payments").
 
+## Security
+
+- Security headers on every page: Content-Security-Policy (own scripts/images/connections only),
+  no framing, nosniff, strict referrer, HSTS on the live domain, `noindex` (private system).
+- API writes are refused unless they come from our own pages (Origin check in `src/middleware.ts`);
+  server actions have Next.js's own check.
+- Changing your password signs out your other devices; an admin reset signs out all of them.
+  Sessions last 30 days. Expired sessions and old login attempts are cleaned up hourly
+  (`src/lib/jobs.ts`, started from `src/instrumentation.ts`).
+- `npm audit` is clean (Next's bundled PostCSS is pinned to the fixed version in `overrides`).
+
+## Backups
+
+- `ops/backup.sh`: `pg_dump` (custom format), checks the file reads back, keeps 14 daily,
+  8 weekly and 12 monthly copies, optional encrypted off-site copy (rclone or scp), and writes
+  `last-success` / `last-failure` for the health check.
+- `ops/restore.sh FILE [DATABASE_URL]`: restores (asks you to type RESTORE). Tested: a backup restored
+  into an empty database matched the live one in every table, including from an encrypted copy.
+- Nightly at 2:30 AM: `ops/systemd/dayan-backup.{service,timer}`.
+
+## Monitoring
+
+- `/api/health` → `{"ok":true}` when the database answers (public).
+- `/api/health?token=HEALTH_TOKEN` → full report (database, parent SMS queue, device sync,
+  backup age, server memory) and **HTTP 503 when something needs attention** — point an uptime
+  monitor (e.g. UptimeRobot) at it. Super admins see the same report on the Admin overview.
+
+## Tests
+
+```bash
+npm run build
+E2E_DATABASE_URL=postgres://dayan:pw@localhost:5432/dayan_e2e npm run test:e2e   # WIPES that database
+```
+104 browser checks across sign-in, Admin money, Stock hub, POS counters (two devices, offline,
+conflicts), and Classes (portal offline, SMS through a stand-in gateway, salaries). Needs Python
+Playwright (`pip install playwright && playwright install chromium`).
+
+Load test (use a copy of the database): `npm run loadtest -- http://localhost:3000 40 60`.
+Measured on a 2-core machine: 40 devices — syncs p95 49–113 ms, 0 errors;
+120 devices — syncs p95 69–198 ms, page loads p95 286 ms, 0 errors, 9,595 live updates delivered.
+
 ## Production server (later)
 
-- Ubuntu + Node 20 + PostgreSQL 16 + Nginx, app run with `npm run build && npm start` under PM2/systemd.
+- Ubuntu + Node 22 + PostgreSQL 16 + Nginx; app built with `npm run build`, run by `ops/systemd/dayan-app.service`
+  (or the `Dockerfile`).
 - DNS: `A` records for `dayankahandawaladance.com`, `pos.`, `class.`, `admin.` → server IP.
 - One Nginx site for all four hosts → `localhost:3000`, with `proxy_set_header Host $host;`
   and `X-Forwarded-For`; SSL from Let's Encrypt (`certbot --nginx -d … -d pos.… -d class.… -d admin.…`).
@@ -129,5 +171,5 @@ attendance sheets, reports, salaries, SMS settings) need the internet.
 2. ✅ Admin: income (POS and class fees will feed it automatically), expenses, reports by period/branch, CSV export
 3. ✅ POS: stock in with photos & QR labels, punch out/in, deposits & damages, customers by NIC, loyalty, offline sync, live updates
 4. ✅ Classes: time table, QR class cards, offline student portal, attendance, fees + 80 mm receipts, reports, salaries, Dialog eSMS
-5. Hardening: backups, monitoring, load test
+5. ✅ Hardening: security headers, backups with tested restore, health monitoring, load test, one-command test suite
 6. Go live on the new server

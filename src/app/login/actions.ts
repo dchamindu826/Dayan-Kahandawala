@@ -9,6 +9,7 @@ import {
   clientInfo,
   createSession,
   destroySession,
+  endOtherSessions,
   getUser,
   hashPassword,
   homeFor,
@@ -108,6 +109,7 @@ export async function changePassword(_: PwState, fd: FormData): Promise<PwState>
     .update(schema.users)
     .set({ passwordHash: await hashPassword(parsed.data.next), mustChangePassword: false, updatedAt: new Date() })
     .where(eq(schema.users.id, user.id));
+  await endOtherSessions(user.id);
   await audit({ userId: user.id, system: "auth", action: "password_changed" });
   redirect(homeFor(user));
 }

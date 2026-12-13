@@ -1,0 +1,21 @@
+[Unit]
+Description=Dayan Kahandawala web app
+After=network.target postgresql.service
+
+[Service]
+User=dayan
+WorkingDirectory=/opt/dayan
+EnvironmentFile=/opt/dayan/.env
+Environment=NODE_ENV=production PORT=3000 HOSTNAME=127.0.0.1
+ExecStart=/usr/bin/node .next/standalone/server.js
+Restart=always
+RestartSec=3
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/backups/dayan
+
+[Install]
+WantedBy=multi-user.target

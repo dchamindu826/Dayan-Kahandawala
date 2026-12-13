@@ -18,11 +18,27 @@ const COOKIE = "dk_session";
 // Fetched by the browser without cookies when installing the app
 const OPEN_PATHS = /\/app-manifest$/;
 
+/** The request's Origin (or Referer) is this host, or another of our subdomains. */
+function sameSite(req: NextRequest, host: string) {
+  const from = req.headers.get("origin") || req.headers.get("referer");
+  if (!from) return req.headers.get("sec-fetch-site") !== "cross-site";
+  try {
+    const h = new URL(from).hostname.toLowerCase();
+    return h === host || (ROOT !== "" && (h === ROOT || h.endsWith(`.${ROOT}`)));
+  } catch {
+    return false;
+  }
+}
+
 export function middleware(req: NextRequest) {
   const url = req.nextUrl;
   const host = (req.headers.get("host") || "").split(":")[0].toLowerCase();
   const hasSession = Boolean(req.cookies.get(COOKIE)?.value) || OPEN_PATHS.test(url.pathname);
 
+  // API writes must come from our own pages (blocks cross-site requests riding on the cookie)
+  if (url.pathname.startsWith("/api/") && !["GET", "HEAD", "OPTIONS"].includes(req.method) && !sameSite(req, host)) {
+    return NextResponse.json({ error: "Cross-site request refused" }, { status: 403 });
+  }
   // API routes check the session themselves and live at the same path on every host
   if (url.pathname.startsWith("/_next") || url.pathname.startsWith("/api/") || PUBLIC_FILES.test(url.pathname)) {
     return NextResponse.next();

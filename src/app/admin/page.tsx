@@ -5,6 +5,7 @@ import { PageHead, Tile } from "@/components/AppShell";
 import { systemLink } from "@/lib/urls";
 import { branchScope, totals } from "@/lib/ledger";
 import { lkr, resolveRange } from "@/lib/money";
+import { healthReport } from "@/lib/health";
 
 export const metadata = { title: "Admin" };
 
@@ -14,7 +15,7 @@ export default async function AdminHome() {
   const today = resolveRange({ period: "today" });
   const seesMoney = user.permissions.some((p) => p === "admin.income" || p === "admin.expenses" || p === "admin.reports");
   const scope = branchScope(user);
-  const [[users], [branches], [roles], recent, m, t] = await Promise.all([
+  const [[users], [branches], [roles], recent, m, t, health] = await Promise.all([
     db.select({ n: sql<number>`count(*)::int`, active: sql<number>`count(*) filter (where ${schema.users.active})::int` }).from(schema.users),
     db.select({ n: sql<number>`count(*)::int` }).from(schema.branches),
     db.select({ n: sql<number>`count(*)::int` }).from(schema.roles),
@@ -26,6 +27,7 @@ export default async function AdminHome() {
       .limit(8),
     seesMoney ? totals(month.from, month.to, scope) : null,
     seesMoney ? totals(today.from, today.to, scope) : null,
+    user.isSuperAdmin ? healthReport() : null,
   ]);
 
   return (
@@ -51,6 +53,22 @@ export default async function AdminHome() {
             Add your first branch, then create users for the front desk and teachers.{" "}
             <a href={systemLink("admin", "/branches")}>Add a branch →</a>
           </p>
+        </div>
+      )}
+      {health && (
+        <div className="card glass">
+          <h2>System health {health.ok ? <span className="badge ok">All good</span> : <span className="badge late">Needs attention</span>}</h2>
+          <table className="tbl">
+            <tbody>
+              {health.checks.map((c) => (
+                <tr key={c.name}>
+                  <td style={{ width: 160 }}><b>{c.name}</b></td>
+                  <td>{c.detail}</td>
+                  <td style={{ textAlign: "right" }}>{c.ok ? <span className="badge ok">OK</span> : <span className="badge late">Check</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
       <div className="card glass">

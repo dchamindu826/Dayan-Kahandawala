@@ -1,0 +1,11 @@
+[Unit]
+Description=Dayan Kahandawala database backup
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=dayan
+WorkingDirectory=/opt/dayan
+EnvironmentFile=/opt/dayan/.env
+Environment=BACKUP_DIR=/var/backups/dayan
+ExecStart=/opt/dayan/ops/backup.sh
