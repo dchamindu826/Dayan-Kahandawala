@@ -54,6 +54,9 @@ src/lib/pos/server.ts     pull / push / live for the counters
 src/lib/pos/client/       offline store on the device
 src/components/pos/       counter screens, scanner hook, 80 mm bill
 src/app/pos/stock         stock hub, stock in, labels
+src/lib/classes/          class rules, sync, SMS queue, reports
+src/components/classes/   portal, overview, class card, fee receipt
+src/lib/live.ts           LISTEN/NOTIFY live updates for POS and Classes
 src/app/pos, /classes     installable app shells (manifest + service worker)
 public/sw.js              offline cache
 scripts/create-admin.ts   first super admin
@@ -90,7 +93,25 @@ Both apps install from the browser ("Install app" / "Add to Home screen").
 - USB QR scanners work as keyboards: scanning works even when no box is selected.
 - Bills and QR labels print on 80 mm thermal printers (browser print, 80 mm page).
 
-**Classes (Phase 4):** same pattern for attendance scans and fee receipts.
+**Classes (done):** the Student portal and Overview use the same pattern
+(`src/lib/classes/client/store.ts`, `/api/classes/pull|push|live`). Attendance scans and
+fee receipts work offline; one attendance per student, class and day; a month paid twice
+from two offline desks is saved and flagged. Office screens (time table, students,
+attendance sheets, reports, salaries, SMS settings) need the internet.
+
+## Parent SMS (Dialog eSMS)
+
+- Set on the server only: `DIALOG_ESMS_API_KEY` (the esmsqk key) and `DIALOG_ESMS_MASK`
+  (your registered sender name, exact capitals). Without them messages are logged as "Not sent".
+- Request: `GET https://e-sms.dialog.lk/api/v1/message-via-url/create/url-campaign?esmsqk=…&list=947XXXXXXXX&source_address=MASK&message=…`.
+  The answer is a code in the body: `1` = accepted; 2001/2011 are retried; others fail with a reason.
+- Messages are queued in `sms_messages` (one per event, never twice) and sent in the background,
+  retried every minute up to 5 times. Templates, on/off switches, test SMS, balance and the
+  log are in Class dashboard → SMS & settings.
+- "Did not attend" SMS: by hand from the attendance sheet, or automatically 15 minutes after
+  each class when that switch is on.
+- Teacher salaries: fees collected − each class's institute cut %. "Mark paid" also records an
+  Admin expense (category "Teacher payments").
 
 ## Production server (later)
 
@@ -107,6 +128,6 @@ Both apps install from the browser ("Install app" / "Add to Home screen").
 1. ✅ Sign-in, roles, branches, users, audit, app shells, install support
 2. ✅ Admin: income (POS and class fees will feed it automatically), expenses, reports by period/branch, CSV export
 3. ✅ POS: stock in with photos & QR labels, punch out/in, deposits & damages, customers by NIC, loyalty, offline sync, live updates
-4. Classes: time table, QR class cards, student portal, attendance, fees + 80 mm receipts, salaries, Dialog eSMS
+4. ✅ Classes: time table, QR class cards, offline student portal, attendance, fees + 80 mm receipts, reports, salaries, Dialog eSMS
 5. Hardening: backups, monitoring, load test
 6. Go live on the new server

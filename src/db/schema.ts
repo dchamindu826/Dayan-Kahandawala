@@ -436,3 +436,177 @@ export const syncOps = pgTable(
   },
   (t) => [index("sync_ops_received_idx").on(t.receivedAt)],
 );
+
+// ===========================================================================
+// Phase 4 — Class dashboard
+// ===========================================================================
+
+export const teachers = pgTable("teachers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: varchar("name", { length: 120 }).notNull(),
+  phone: varchar("phone", { length: 10 }),
+  nic: varchar("nic", { length: 12 }),
+  subject: varchar("subject", { length: 120 }),
+  // Optional: the teacher's own sign-in, so they see only their classes
+  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  active: boolean("active").notNull().default(true),
+  ...timestamps,
+});
+
+export const classes = pgTable(
+  "classes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    branchId: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "restrict" }),
+    name: varchar("name", { length: 120 }).notNull(),
+    grade: varchar("grade", { length: 60 }),
+    teacherId: uuid("teacher_id").references(() => teachers.id, { onDelete: "set null" }),
+    // 0 = Sunday … 6 = Saturday
+    dayOfWeek: integer("day_of_week").notNull(),
+    startTime: varchar("start_time", { length: 5 }).notNull(),
+    endTime: varchar("end_time", { length: 5 }).notNull(),
+    room: varchar("room", { length: 60 }),
+    feeCents: bigint("fee_cents", { mode: "number" }).notNull(),
+    // Institute's share of fees collected, in percent; the rest is the teacher's pay
+    cutPct: integer("cut_pct").notNull().default(30),
+    active: boolean("active").notNull().default(true),
+    ...timestamps,
+  },
+  (t) => [index("classes_branch_idx").on(t.branchId)],
+);
+
+export const students = pgTable(
+  "students",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // Printed on the class card QR, e.g. STU-00042
+    code: varchar("code", { length: 12 }).notNull().unique(),
+    name: varchar("name", { length: 120 }).notNull(),
+    grade: varchar("grade", { length: 60 }),
+    school: varchar("school", { length: 120 }),
+    parentName: varchar("parent_name", { length: 120 }),
+    parentPhone: varchar("parent_phone", { length: 10 }),
+    branchId: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "restrict" }),
+    smsOn: boolean("sms_on").notNull().default(true),
+    active: boolean("active").notNull().default(true),
+    notes: text("notes"),
+    ...timestamps,
+  },
+  (t) => [index("students_branch_idx").on(t.branchId), index("students_updated_idx").on(t.updatedAt)],
+);
+
+export const enrolments = pgTable(
+  "enrolments",
+  {
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => students.id, { onDelete: "cascade" }),
+    classId: uuid("class_id")
+      .notNull()
+      .references(() => classes.id, { onDelete: "cascade" }),
+    since: date("since", { mode: "string" }).notNull(),
+    active: boolean("active").notNull().default(true),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.studentId, t.classId] })],
+);
+
+/** id made on the device, so an offline scan keeps the same id when it syncs. One per student, class and day. */
+export const attendance = pgTable(
+  "attendance",
+  {
+    id: uuid("id").primaryKey(),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => students.id, { onDelete: "cascade" }),
+    classId: uuid("class_id")
+      .notNull()
+      .references(() => classes.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull(),
+    // "scan" at the portal, or "manual" from the attendance sheet
+    how: varchar("how", { length: 8 }).notNull().default("scan"),
+    markedBy: uuid("marked_by").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("attendance_once_uq").on(t.studentId, t.classId, t.date), index("attendance_class_date_idx").on(t.classId, t.date), index("attendance_updated_idx").on(t.updatedAt)],
+);
+
+export const feePayments = pgTable(
+  "fee_payments",
+  {
+    id: uuid("id").primaryKey(),
+    receiptNo: varchar("receipt_no", { length: 16 }).notNull().unique(),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => students.id, { onDelete: "restrict" }),
+    classId: uuid("class_id")
+      .notNull()
+      .references(() => classes.id, { onDelete: "restrict" }),
+    // Fee month, YYYY-MM
+    month: varchar("month", { length: 7 }).notNull(),
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    method: varchar("method", { length: 10, enum: PAYMENT_METHODS }).notNull().default("cash"),
+    branchId: uuid("branch_id").references(() => branches.id, { onDelete: "restrict" }),
+    paidAt: timestamp("paid_at", { withTimezone: true }).notNull(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    syncIssue: text("sync_issue"),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidReason: varchar("void_reason", { length: 200 }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("fees_student_idx").on(t.studentId), index("fees_class_month_idx").on(t.classId, t.month), index("fees_updated_idx").on(t.updatedAt)],
+);
+
+export const salaryPayments = pgTable(
+  "salary_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    teacherId: uuid("teacher_id")
+      .notNull()
+      .references(() => teachers.id, { onDelete: "restrict" }),
+    branchId: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "restrict" }),
+    month: varchar("month", { length: 7 }).notNull(),
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    method: varchar("method", { length: 10, enum: PAYMENT_METHODS }).notNull().default("cash"),
+    expenseId: uuid("expense_id").references(() => expenses.id, { onDelete: "set null" }),
+    paidBy: uuid("paid_by").references(() => users.id, { onDelete: "set null" }),
+    paidAt: timestamp("paid_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("salary_once_uq").on(t.teacherId, t.branchId, t.month)],
+);
+
+/** Class dashboard settings: SMS templates and switches (the API key stays in the server's .env). */
+export const classSettings = pgTable("class_settings", {
+  key: varchar("key", { length: 40 }).primaryKey(),
+  value: jsonb("value").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const SMS_STATUS = ["queued", "sent", "failed", "off"] as const;
+
+export const smsMessages = pgTable(
+  "sms_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    to: varchar("to", { length: 12 }).notNull(),
+    text: text("text").notNull(),
+    kind: varchar("kind", { length: 12 }).notNull(),
+    studentId: uuid("student_id").references(() => students.id, { onDelete: "set null" }),
+    branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
+    // e.g. attendance:<id>, fee:<id>, absent:<class>:<date>:<student> — stops the same message being queued twice
+    ref: varchar("ref", { length: 120 }),
+    status: varchar("status", { length: 8, enum: SMS_STATUS }).notNull().default("queued"),
+    attempts: integer("attempts").notNull().default(0),
+    error: text("error"),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("sms_ref_uq").on(t.ref), index("sms_status_idx").on(t.status), index("sms_created_idx").on(t.createdAt)],
+);

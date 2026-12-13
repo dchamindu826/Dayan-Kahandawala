@@ -1,10 +1,10 @@
 import "server-only";
 import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
-import { Client } from "pg";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import type { SessionUser } from "@/lib/auth";
 import { recordIncome } from "@/lib/ledger";
+import { notify } from "@/lib/live";
 import { normalizePhone } from "@/lib/phone";
 import { billCodeFor, DEFAULT_DISCOUNTS, DEFAULT_RULES, DEFAULT_TIERS, normNic, todayLK, validNic } from "./rules";
 
@@ -29,27 +29,8 @@ export async function ensurePosDefaults() {
 
 // ---------------------------------------------------------------- live updates
 /** Tell every open POS screen that data changed (they pull the changes). */
-export async function notifyPos(tx?: Tx) {
-  await (tx ?? db).execute(sql`select pg_notify('pos_changed', ${String(Date.now())})`);
-}
-
-type Listener = () => void;
-const g = globalThis as unknown as { posListeners?: Set<Listener>; posPg?: Promise<Client> };
-g.posListeners ??= new Set();
-
-export function onPosChange(fn: Listener) {
-  g.posListeners!.add(fn);
-  g.posPg ??= (async () => {
-    const c = new Client({ connectionString: process.env.DATABASE_URL });
-    await c.connect();
-    await c.query("LISTEN pos_changed");
-    c.on("notification", () => g.posListeners!.forEach((l) => l()));
-    c.on("error", () => {
-      g.posPg = undefined;
-    });
-    return c;
-  })();
-  return () => g.posListeners!.delete(fn);
+export async function notifyPos() {
+  await notify("pos_changed");
 }
 
 // ---------------------------------------------------------------- pull

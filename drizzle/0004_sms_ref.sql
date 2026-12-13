@@ -1,0 +1,1 @@
+ALTER TABLE "sms_messages" ALTER COLUMN "ref" SET DATA TYPE varchar(120);

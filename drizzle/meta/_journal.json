@@ -22,6 +22,20 @@
       "when": 1797143796921,
       "tag": "0002_pos",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797145411848,
+      "tag": "0003_classes",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797146254299,
+      "tag": "0004_sms_ref",
+      "breakpoints": true
     }
   ]
 }
