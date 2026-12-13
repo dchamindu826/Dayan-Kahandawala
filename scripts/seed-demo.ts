@@ -14,15 +14,16 @@
  * Bills, returns, attendance and fees go through the same code the devices use
  * when they sync, so income, audit trail and loyalty points are all real.
  *
- * Safety: it refuses to run if the database already has bills or students
- * (it is for a demo database, never for the studio's live data).
+ * Safety: it adds no data if the database already has costumes, bills or students
+ * (it is for a demo database, never for the studio's live data). Run again on a
+ * seeded demo database, it only resets the demo sign-ins' password.
  * Demo students have SMS switched off, so no message is ever sent to anyone.
  *
  * The demo password is printed at the end. Set DEMO_PASSWORD to choose it.
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "../src/db";
 import type { SessionUser } from "../src/lib/auth";
 import { applyOps as classOps } from "../src/lib/classes/server";
@@ -85,6 +86,13 @@ const COSTUMES = [
 ] as const;
 const JEWELLERY = [["Necklace (Mala)", "NECK", 3500, 400, 20], ["Earrings", "EAR", 1500, 200, 20], ["Bangles (pair)", "BNG", 2000, 250, 20], ["Nalal patiya", "NAL", 2500, 300, 12]] as const;
 
+const DEMO_PHONES = ["0770000000", "0770000001", "0770000002", "0770000003"];
+function demoPassword() {
+  const p = (process.env.DEMO_PASSWORD ?? "").trim() || `Demo-${randomBytes(4).toString("hex")}`;
+  if (p.length < 8) throw new Error("DEMO_PASSWORD must be at least 8 characters");
+  return p;
+}
+
 // ---------------------------------------------------------------- main
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set");
@@ -92,6 +100,21 @@ async function main() {
   const [{ n: kids }] = (await db.execute<{ n: number }>(sql`select count(*)::int as n from students`)).rows;
   const [{ n: cats }] = (await db.execute<{ n: number }>(sql`select count(*)::int as n from costume_categories`)).rows;
   if (billCount > 0 || kids > 0 || cats > 0) {
+    // Already seeded: only give the demo sign-ins a new password (nothing else changes)
+    const demo = await db.select().from(schema.users).where(inArray(schema.users.phone, DEMO_PHONES));
+    if (demo.length) {
+      const password = demoPassword();
+      const hash = await bcrypt.hash(password, 12);
+      await db.update(schema.users).set({ passwordHash: hash, active: true, mustChangePassword: false, updatedAt: new Date() }).where(inArray(schema.users.phone, DEMO_PHONES));
+      await db.delete(schema.loginAttempts).where(inArray(schema.loginAttempts.phone, DEMO_PHONES));
+      await db.delete(schema.sessions).where(inArray(schema.sessions.userId, demo.map((u) => u.id)));
+      console.log(`
+Demo data is already in this database, so only the demo sign-ins were reset.
+New password for all of them: ${password}
+${demo.map((u) => `  ${u.phone}  ${u.name}`).sort().join("\n")}
+`);
+      return;
+    }
     throw new Error("This database already has costumes, bills or students. The demo seed only runs on an empty database, so real data is never mixed with demo data.");
   }
 
@@ -119,8 +142,7 @@ async function main() {
   const kandy = await branchRow("Kandy branch", "No. 8, Peradeniya Road, Kandy", false);
 
   // ---- demo sign-ins
-  const password = process.env.DEMO_PASSWORD || `Demo-${randomBytes(4).toString("hex")}`;
-  if (password.length < 8) throw new Error("DEMO_PASSWORD must be at least 8 characters");
+  const password = demoPassword();
   const hash = await bcrypt.hash(password, 12);
   const LOGINS = [
     { name: "Studio Owner (demo)", phone: "0770000000", role: superRole.name, branches: [] as string[], use: "Everything: POS, classes and Admin panel" },
