@@ -1,0 +1,54 @@
+/* One beat = 0.9s. The dancer dips on the beat, arms swap high/low every bar. */
+.kd { width: 100%; height: 100%; overflow: visible; }
+.kd * { transform-box: view-box; }
+
+.kd-body { transform-origin: 150px 400px; animation: kd-sway 3.6s ease-in-out infinite; }
+.kd-legs, .kd-bells { transform-origin: 150px 400px; }
+.kd-bells { animation: kd-jingle .45s ease-in-out infinite; }
+
+.kd-arm-l { transform-origin: 128px 152px; animation: kd-arm-l 3.6s ease-in-out infinite; }
+.kd-arm-r { transform-origin: 172px 152px; animation: kd-arm-r 3.6s ease-in-out infinite; }
+.kd-fore-l { transform-origin: 101px 172px; animation: kd-fore-l 1.8s ease-in-out infinite; }
+.kd-fore-r { transform-origin: 199px 172px; animation: kd-fore-r 1.8s ease-in-out infinite; }
+
+.kd-head { transform-origin: 150px 140px; animation: kd-head 1.8s ease-in-out infinite; }
+.kd-rays { animation: kd-shimmer 1.8s ease-in-out infinite; }
+.kd-tassel { transform-origin: 150px 104px; animation: kd-head 0.9s ease-in-out infinite reverse; }
+
+.kd-cloth { transform-origin: 150px 226px; animation: kd-flare 0.9s ease-in-out infinite; }
+.kd-sash { transform-origin: 130px 232px; animation: kd-sash 0.9s ease-in-out infinite; }
+.kd-sash2 { transform-origin: 170px 232px; animation-direction: reverse; }
+
+.kd-halo { transform-origin: 150px 150px; animation: kd-spin 24s linear infinite; }
+.kd-glow { animation: kd-pulse 0.9s ease-out infinite; }
+.kd-ring { transform-origin: 150px 404px; animation: kd-ring 0.9s ease-out infinite; opacity: 0; }
+.kd-ring2 { animation-delay: .45s; }
+.kd-shadow { transform-origin: 150px 404px; animation: kd-shadow 0.9s ease-in-out infinite; }
+
+@keyframes kd-sway {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  12.5% { transform: translate(-3px, 8px) rotate(-2.5deg); }
+  25% { transform: translate(-6px, 0) rotate(-3deg); }
+  37.5% { transform: translate(-3px, 8px) rotate(-1deg); }
+  50% { transform: translate(0, 0) rotate(0deg); }
+  62.5% { transform: translate(3px, 8px) rotate(2.5deg); }
+  75% { transform: translate(6px, 0) rotate(3deg); }
+  87.5% { transform: translate(3px, 8px) rotate(1deg); }
+}
+@keyframes kd-arm-l { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(34deg); } 50% { transform: rotate(8deg); } 75% { transform: rotate(-22deg); } }
+@keyframes kd-arm-r { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(22deg); } 50% { transform: rotate(-8deg); } 75% { transform: rotate(-34deg); } }
+@keyframes kd-fore-l { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-28deg); } }
+@keyframes kd-fore-r { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(28deg); } }
+@keyframes kd-head { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes kd-shimmer { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.25) drop-shadow(0 0 4px #fff); } }
+@keyframes kd-flare { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(1.05) scaleY(.98); } }
+@keyframes kd-sash { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+@keyframes kd-jingle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
+@keyframes kd-spin { to { transform: rotate(360deg); } }
+@keyframes kd-pulse { 0% { opacity: .95; } 100% { opacity: .55; } }
+@keyframes kd-ring { 0% { transform: scale(.6); opacity: .9; } 100% { transform: scale(1.8); opacity: 0; } }
+@keyframes kd-shadow { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(.92); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .kd * { animation: none !important; }
+}

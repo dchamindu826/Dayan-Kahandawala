@@ -1,0 +1,26 @@
+"use client";
+
+import { useActionState } from "react";
+import { changePassword } from "../../login/actions";
+
+export default function PasswordForm() {
+  const [state, action, pending] = useActionState(changePassword, undefined);
+  return (
+    <form action={action} className="login-form" noValidate>
+      <label className="field">
+        <span>Current password</span>
+        <input className="input" type="password" name="current" autoComplete="current-password" />
+      </label>
+      <label className="field">
+        <span>New password</span>
+        <input className="input" type="password" name="next" autoComplete="new-password" minLength={8} />
+      </label>
+      <label className="field">
+        <span>New password again</span>
+        <input className="input" type="password" name="confirm" autoComplete="new-password" />
+      </label>
+      {state?.error && <div className="alert" role="alert">{state.error}</div>}
+      <button className="btn" disabled={pending}>{pending ? "Saving…" : "Save password"}</button>
+    </form>
+  );
+}

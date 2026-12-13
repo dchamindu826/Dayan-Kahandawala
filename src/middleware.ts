@@ -1,0 +1,62 @@
+import { NextResponse, type NextRequest } from "next/server";
+
+/*
+ * Production hosts (NEXT_PUBLIC_ROOT_DOMAIN=dayankahandawaladance.com):
+ *   dayankahandawaladance.com/login  -> login, system picker, account pages
+ *   pos.…     -> /pos/*      class.… -> /classes/*      admin.… -> /admin/*
+ * Locally (no root domain) the same pages are served at /pos, /classes and /admin.
+ *
+ * The middleware only checks that a session cookie exists. The session itself,
+ * the role and every permission are checked again on the server in each layout and action.
+ */
+const ROOT = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "";
+const PROTO = process.env.NEXT_PUBLIC_PROTOCOL || "https";
+const SUBS: Record<string, string> = { pos: "/pos", class: "/classes", admin: "/admin" };
+const SYSTEM_PATHS = Object.values(SUBS);
+const PUBLIC_FILES = /\.(?:png|jpg|jpeg|svg|ico|webp|webmanifest|js|css|txt|woff2?)$/;
+const COOKIE = "dk_session";
+// Fetched by the browser without cookies when installing the app
+const OPEN_PATHS = /\/app-manifest$/;
+
+export function middleware(req: NextRequest) {
+  const url = req.nextUrl;
+  const host = (req.headers.get("host") || "").split(":")[0].toLowerCase();
+  const hasSession = Boolean(req.cookies.get(COOKIE)?.value) || OPEN_PATHS.test(url.pathname);
+
+  if (url.pathname.startsWith("/_next") || url.pathname.startsWith("/api/health") || PUBLIC_FILES.test(url.pathname)) {
+    return NextResponse.next();
+  }
+
+  // ---- production: subdomain routing ----
+  if (ROOT && host.endsWith(`.${ROOT}`)) {
+    const sub = host.slice(0, -(ROOT.length + 1));
+    const base = SUBS[sub];
+    if (!base) return NextResponse.redirect(`${PROTO}://${ROOT}/login`);
+    if (!hasSession) {
+      const back = `${PROTO}://${host}${url.pathname}${url.search}`;
+      return NextResponse.redirect(`${PROTO}://${ROOT}/login?next=${encodeURIComponent(back)}`);
+    }
+    if (url.pathname.startsWith(base)) return NextResponse.next();
+    const rewritten = url.clone();
+    rewritten.pathname = `${base}${url.pathname === "/" ? "" : url.pathname}`;
+    return NextResponse.rewrite(rewritten);
+  }
+
+  // ---- main domain (production) or localhost ----
+  if (url.pathname === "/") return NextResponse.redirect(new URL("/login", req.url));
+  if (ROOT && SYSTEM_PATHS.some((p) => url.pathname === p || url.pathname.startsWith(`${p}/`))) {
+    // System pages only on their own subdomain in production
+    const [, first, ...rest] = url.pathname.split("/");
+    const sub = Object.entries(SUBS).find(([, p]) => p === `/${first}`)?.[0];
+    return NextResponse.redirect(`${PROTO}://${sub}.${ROOT}/${rest.join("/")}${url.search}`);
+  }
+  const needsLogin = SYSTEM_PATHS.some((p) => url.pathname === p || url.pathname.startsWith(`${p}/`)) || url.pathname === "/select";
+  if (needsLogin && !hasSession) {
+    const login = new URL("/login", req.url);
+    login.searchParams.set("next", `${url.pathname}${url.search}`);
+    return NextResponse.redirect(login);
+  }
+  return NextResponse.next();
+}
+
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };
