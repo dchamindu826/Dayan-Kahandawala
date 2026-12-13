@@ -1,0 +1,35 @@
+# Render Blueprint (free plan). Database: a free Neon Postgres — paste its connection string
+# as DATABASE_URL when Render asks. Addresses on one name: /login, /pos, /classes, /admin.
+services:
+  - type: web
+    name: dayan-kahandawala
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci && npm run build
+    # Applies any new database changes, then starts the app
+    startCommand: npm run start:render
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false
+      - key: NEXT_PUBLIC_PROTOCOL
+        value: https
+      - key: HEALTH_TOKEN
+        generateValue: true
+      - key: DB_POOL_MAX
+        value: "5"
+      # First start only: creates the super admin if there are no users (remove after signing in)
+      - key: FIRST_ADMIN_NAME
+        sync: false
+      - key: FIRST_ADMIN_PHONE
+        sync: false
+      - key: FIRST_ADMIN_PASSWORD
+        sync: false
+      - key: DIALOG_ESMS_API_KEY
+        sync: false
+      - key: DIALOG_ESMS_MASK
+        sync: false

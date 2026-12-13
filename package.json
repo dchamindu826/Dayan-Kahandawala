@@ -13,7 +13,8 @@
     "create-admin": "tsx --env-file=.env scripts/create-admin.ts",
     "typecheck": "tsc --noEmit",
     "test:e2e": "tests/e2e/run.sh",
-    "loadtest": "node --env-file-if-exists=.env scripts/loadtest.mjs"
+    "loadtest": "node --env-file-if-exists=.env scripts/loadtest.mjs",
+    "start:render": "drizzle-kit migrate && tsx scripts/ensure-admin.ts && HOSTNAME=0.0.0.0 node .next/standalone/server.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

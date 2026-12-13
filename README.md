@@ -168,6 +168,20 @@ opens ports 80/443, and asks for the first admin. Addresses: `DOMAIN/login`, `po
 
 - Updates: `sudo bash /opt/dayan/ops/deploy.sh` (backs up first, then pulls, builds, migrates, restarts).
 - Moving to the real VPS and `dayankahandawaladance.com`: `ops/MIGRATE.md`.
+### Free, no card: Render + Neon (for now)
+1. **neon.com** → sign up (GitHub login) → new project, region Singapore → copy the
+   connection string **without `-pooler`** in the host (the direct one; live updates need it).
+2. **render.com** → sign up with GitHub → New → **Blueprint** → pick this repo (uses `render.yaml`).
+   Fill in `DATABASE_URL` (from Neon) and `FIRST_ADMIN_NAME`, `FIRST_ADMIN_PHONE`, `FIRST_ADMIN_PASSWORD`.
+3. Open `https://dayan-kahandawala.onrender.com/login`, sign in, set your own password,
+   then delete the three `FIRST_ADMIN_*` settings in Render.
+
+Everything is on one address: `/login`, `/pos`, `/classes`, `/admin` (subdomains come with the
+real domain). Limits of the free plan: the server sleeps after 15 minutes without visitors and
+takes about a minute to wake (counters keep working offline meanwhile and sync when it's up);
+parent SMS waiting in the queue go out when it wakes; there are no nightly server backups —
+run `DATABASE_URL=… ops/backup.sh` from a PC now and then (Neon also keeps a short restore history).
+
 - Vercel and similar "serverless" hosts are not suitable: the live updates, SMS sending and
   background jobs need a server that keeps running.
 
