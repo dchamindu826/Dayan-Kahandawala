@@ -22,7 +22,22 @@ const csp = [
   "object-src 'none'",
 ].join("; ");
 
+/**
+ * Extra addresses allowed to submit forms and sync, for when a proxy reports a different host
+ * than the browser sees. GitHub Codespaces: added automatically for this codespace only.
+ * Anything else: ALLOWED_ORIGINS=host1,host2 in .env (before building).
+ */
+const allowedOrigins = [
+  ...(process.env.CODESPACE_NAME && process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN
+    ? [`${process.env.CODESPACE_NAME}-3000.${process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}`]
+    : []),
+  ...(process.env.ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
+];
+
 const nextConfig: NextConfig = {
+  // Read by the middleware's cross-site check (baked in at build time)
+  env: { ALLOWED_ORIGINS_LIST: allowedOrigins.join(",") },
+  experimental: { serverActions: { allowedOrigins } },
   // Small self-contained server bundle for deployment (see Dockerfile)
   output: "standalone",
   poweredByHeader: false,

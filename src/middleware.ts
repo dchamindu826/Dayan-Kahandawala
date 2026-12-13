@@ -15,6 +15,8 @@ const SUBS: Record<string, string> = { pos: "/pos", class: "/classes", admin: "/
 const SYSTEM_PATHS = Object.values(SUBS);
 const PUBLIC_FILES = /\.(?:png|jpg|jpeg|svg|ico|webp|webmanifest|js|css|txt|woff2?)$/;
 const COOKIE = "dk_session";
+// Extra trusted addresses (e.g. this GitHub Codespace), from next.config.ts
+const EXTRA_ORIGINS = (process.env.ALLOWED_ORIGINS_LIST ?? "").split(",").filter(Boolean);
 // Fetched by the browser without cookies when installing the app
 const OPEN_PATHS = /\/app-manifest$/;
 
@@ -24,7 +26,7 @@ function sameSite(req: NextRequest, host: string) {
   if (!from) return req.headers.get("sec-fetch-site") !== "cross-site";
   try {
     const h = new URL(from).hostname.toLowerCase();
-    return h === host || (ROOT !== "" && (h === ROOT || h.endsWith(`.${ROOT}`)));
+    return h === host || EXTRA_ORIGINS.includes(h) || (ROOT !== "" && (h === ROOT || h.endsWith(`.${ROOT}`)));
   } catch {
     return false;
   }
