@@ -32,7 +32,8 @@ function sameSite(req: NextRequest, host: string) {
 
 export function middleware(req: NextRequest) {
   const url = req.nextUrl;
-  const host = (req.headers.get("host") || "").split(":")[0].toLowerCase();
+  // Behind a proxy (Nginx, GitHub Codespaces) the public name is in X-Forwarded-Host
+  const host = (req.headers.get("x-forwarded-host")?.split(",")[0].trim() || req.headers.get("host") || "").split(":")[0].toLowerCase();
   const hasSession = Boolean(req.cookies.get(COOKIE)?.value) || OPEN_PATHS.test(url.pathname);
 
   // API writes must come from our own pages (blocks cross-site requests riding on the cookie)

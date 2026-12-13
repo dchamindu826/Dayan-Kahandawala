@@ -168,6 +168,14 @@ opens ports 80/443, and asks for the first admin. Addresses: `DOMAIN/login`, `po
 
 - Updates: `sudo bash /opt/dayan/ops/deploy.sh` (backs up first, then pulls, builds, migrates, restarts).
 - Moving to the real VPS and `dayankahandawaladance.com`: `ops/MIGRATE.md`.
+### Demo straight from GitHub (Codespaces, free, no card)
+GitHub Pages cannot run this system (it only serves static files). A **Codespace** can run the
+whole thing for a demo: on GitHub, **Code → Codespaces → Create codespace on main**. It installs
+PostgreSQL, builds and starts the app (first time ~5 min). Then in its terminal run
+`npm run create-admin` once, open the **PORTS** tab, right-click port 3000 → **Port visibility → Public**,
+and share that address (`…-3000.app.github.dev/login`). It stops when idle (30 min by default)
+and the free quota is about 60 hours a month, so it is for demos, not for the studio's daily use.
+
 ### Free, no card: Render + Neon (for now)
 1. **neon.com** → sign up (GitHub login) → new project, region Singapore → copy the
    connection string **without `-pooler`** in the host (the direct one; live updates need it).

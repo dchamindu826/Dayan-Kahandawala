@@ -94,7 +94,7 @@ with sync_playwright() as p:
     a.screenshot(path="/tmp/salaries.png")
     # settings
     a.goto(B+"/classes/settings"); ok("Connected" in a.inner_text(".tiles"),"gateway connected")
-    a.fill("input[name=to]","0779998887"); a.click("button:has-text('Send test SMS')"); a.wait_for_selector("text=Sent",timeout=8000); ok(gw()[-1]["list"]=="94779998887","test SMS")
+    a.fill("input[name=to]","0779998887"); a.click("button:has-text('Send test SMS')"); a.wait_for_selector("text=Sent — check the phone",timeout=8000); ok(gw()[-1]["list"]=="94779998887","test SMS")
     a.click("button:has-text('Check balance')"); a.wait_for_selector("text=Balance: 1234.50",timeout=5000); ok(True,"balance check")
     a.screenshot(path="/tmp/smssettings.png",full_page=True)
     # void fee from student page
