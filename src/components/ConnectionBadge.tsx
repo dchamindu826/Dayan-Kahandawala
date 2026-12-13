@@ -28,7 +28,7 @@ export default function ConnectionBadge() {
   return (
     <div className={`conn ${online ? "ok" : "off"}`} role="status">
       <i />
-      {online ? "Online — synced" : "Offline — saving on this device"}
+      {online ? "Online" : "Offline — saving on this device"}
     </div>
   );
 }

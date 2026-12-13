@@ -23,7 +23,8 @@ export function middleware(req: NextRequest) {
   const host = (req.headers.get("host") || "").split(":")[0].toLowerCase();
   const hasSession = Boolean(req.cookies.get(COOKIE)?.value) || OPEN_PATHS.test(url.pathname);
 
-  if (url.pathname.startsWith("/_next") || url.pathname.startsWith("/api/health") || PUBLIC_FILES.test(url.pathname)) {
+  // API routes check the session themselves and live at the same path on every host
+  if (url.pathname.startsWith("/_next") || url.pathname.startsWith("/api/") || PUBLIC_FILES.test(url.pathname)) {
     return NextResponse.next();
   }
 

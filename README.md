@@ -49,6 +49,11 @@ src/app/login             sign-in page (animated Kandyan dancer)
 src/app/admin             users, roles, branches, audit, income, expenses, reports
 src/lib/ledger.ts         money totals + recordIncome() used by POS / Classes
 src/lib/money.ts          Rs. formatting, Sri Lanka date periods
+src/lib/pos/rules.ts      NIC, discounts, loyalty points, settlement (shared device/server)
+src/lib/pos/server.ts     pull / push / live for the counters
+src/lib/pos/client/       offline store on the device
+src/components/pos/       counter screens, scanner hook, 80 mm bill
+src/app/pos/stock         stock hub, stock in, labels
 src/app/pos, /classes     installable app shells (manifest + service worker)
 public/sw.js              offline cache
 scripts/create-admin.ts   first super admin
@@ -68,14 +73,24 @@ drizzle/                  SQL migrations
 
 ## Offline and sync plan (POS & Classes)
 
-1. **Now:** both apps install from the browser ("Install app" / "Add to Home screen"),
-   pages open offline after one online visit, and the sidebar shows online/offline.
-2. **Phase 3/4:** each counter action (issue, return, attendance scan, fee receipt) is saved
-   first to IndexedDB on the device with a UUID, then pushed to `POST /api/sync` in order.
-   The server applies it once (same UUID = same record), and other devices get the change
-   through a live stream (`/api/live`, Server-Sent Events). QR codes are read from USB
-   scanners as keyboard input, receipts print on 80 mm thermal printers.
-   Conflicts (e.g. one costume issued on two offline devices) are flagged for a manager.
+Both apps install from the browser ("Install app" / "Add to Home screen").
+
+**POS (done):**
+- The counter keeps its own copy of stock, customers and bills in IndexedDB
+  (`src/lib/pos/client/store.ts`). Punch out, Punch in, deposit settlement and customer edits
+  work with no internet; each one goes into an **outbox** with its own UUID.
+- When online, the outbox is sent in order to `POST /api/pos/push`. The server applies each
+  change once (`sync_ops` table), so a resend never doubles a bill.
+- `GET /api/pos/pull?since=` returns only what changed. `GET /api/pos/live` (Server-Sent
+  Events, fed by PostgreSQL `LISTEN/NOTIFY`) tells every open counter to pull straight away.
+- The service worker keeps the counter screens and their scripts, so they open offline.
+- If the same piece was issued on two offline counters, the second bill is still saved but
+  flagged (`rentals.sync_issue`) and shown on that counter.
+- Stock hub and Loyalty settings need the internet (back-office work).
+- USB QR scanners work as keyboards: scanning works even when no box is selected.
+- Bills and QR labels print on 80 mm thermal printers (browser print, 80 mm page).
+
+**Classes (Phase 4):** same pattern for attendance scans and fee receipts.
 
 ## Production server (later)
 
@@ -91,7 +106,7 @@ drizzle/                  SQL migrations
 
 1. ✅ Sign-in, roles, branches, users, audit, app shells, install support
 2. ✅ Admin: income (POS and class fees will feed it automatically), expenses, reports by period/branch, CSV export
-3. POS: stock in with photos & QR labels, punch out/in, deposits & damages, customers by NIC, loyalty, offline sync
+3. ✅ POS: stock in with photos & QR labels, punch out/in, deposits & damages, customers by NIC, loyalty, offline sync, live updates
 4. Classes: time table, QR class cards, student portal, attendance, fees + 80 mm receipts, salaries, Dialog eSMS
 5. Hardening: backups, monitoring, load test
 6. Go live on the new server

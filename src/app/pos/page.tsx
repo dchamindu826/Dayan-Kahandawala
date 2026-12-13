@@ -1,5 +1,7 @@
-import { PageHead, Tile } from "@/components/AppShell";
+import { PageHead } from "@/components/AppShell";
+import Overview from "@/components/pos/Overview";
 import { requireUser } from "@/lib/auth";
+import { systemLink } from "@/lib/urls";
 
 export const metadata = { title: "Costume POS" };
 
@@ -8,11 +10,7 @@ export default async function PosHome() {
   return (
     <>
       <PageHead title="Costume POS" sub={`Signed in as ${user.name}`} />
-      <div className="tiles">
-        <Tile label="On rent now" value="0" hint="Costume stock arrives in Phase 3" />
-        <Tile label="Due back today" value="0" />
-        <Tile label="Customers" value="0" />
-      </div>
+      <Overview links={{ punch: systemLink("pos", "/punch"), onRent: systemLink("pos", "/on-rent"), stock: systemLink("pos", "/stock"), customers: systemLink("pos", "/customers") }} />
     </>
   );
 }

@@ -123,3 +123,25 @@
 .bar-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; margin-bottom: 10px; font-size: 14px; }
 .bar-row .track { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: rgba(60,30,80,.06); overflow: hidden; }
 .bar-row .track i { display: block; height: 100%; border-radius: 4px; }
+
+/* ---- stock hub ---- */
+.set-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.set-card { display: grid; overflow: hidden; text-decoration: none; color: var(--ink); transition: transform .15s, box-shadow .15s; }
+.set-card:hover { transform: translateY(-3px); box-shadow: 0 18px 50px rgba(70,30,90,.2); }
+.set-card img, .set-card .ph { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.ph { display: grid; place-items: center; background: linear-gradient(160deg, #efe3f6, #f8eef3); color: var(--muted); font-weight: 700; letter-spacing: .06em; font-size: 13px; }
+.set-card .body { padding: 12px 14px 14px; display: grid; gap: 4px; }
+.set-card small { color: var(--muted); }
+.set-card .stats { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.set-card .stats b { color: var(--ink); }
+.set-head { display: flex; gap: 18px; margin-bottom: 18px; align-items: flex-start; flex-wrap: wrap; }
+.set-photo { width: 240px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius); }
+.th { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; display: inline-block; flex: none; }
+.photo-in { display: flex; gap: 12px; align-items: center; }
+.photo-in img, .photo-in .ph { width: 96px; height: 72px; border-radius: 12px; object-fit: cover; font-size: 11px; }
+code { font: 600 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: rgba(123,63,140,.07); padding: 2px 6px; border-radius: 6px; }
+.chip.st-in_stock { background: rgba(31,157,85,.12); color: #17703e; }
+.chip.st-rented { background: rgba(37,125,224,.12); color: #1a5ea8; }
+.chip.st-damaged { background: rgba(224,122,46,.14); color: #9a4a10; }
+.chip.st-lost { background: rgba(214,69,69,.12); color: #a32626; }
+.chip.st-retired { background: rgba(0,0,0,.06); color: var(--muted); }

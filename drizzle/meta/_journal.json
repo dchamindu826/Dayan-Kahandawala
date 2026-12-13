@@ -15,6 +15,13 @@
       "when": 1797143192216,
       "tag": "0001_money",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797143796921,
+      "tag": "0002_pos",
+      "breakpoints": true
     }
   ]
 }
