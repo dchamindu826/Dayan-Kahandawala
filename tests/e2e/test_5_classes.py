@@ -66,7 +66,7 @@ with sync_playwright() as p:
     scan(a,s2); a.wait_for_selector("text=attendance marked",timeout=5000)
     a.locator(".lrow",has_text="beginners").last.locator("button:has-text('Take fee')").click(); a.click("button:has-text('Save & print receipt')"); a.wait_for_selector(".receipt")
     ok("saved on this device" in a.inner_text(".sheet-box"),"offline fee receipt saved on device"); a.click(".sheet button:has-text('Done')")
-    ok("2 saved" in a.inner_text(".sync"),"offline: 2 changes waiting: "+a.inner_text(".sync"))
+    ok("2 changes saved" in a.inner_text(".sync"),"offline: 2 changes waiting: "+a.inner_text(".sync"))
     # second device pays the same month for s1 while A is offline? Use B online: pays s2 same month -> conflict later
     Bc=br.new_context(bypass_csp=True, viewport={"width":1400,"height":1000}); b=Bc.new_page(); login(b); b.goto(B+"/classes/portal"); ready(b)
     if b.locator(".counter-bar select").count(): b.select_option(".counter-bar select",label="Kandy main studio")
@@ -78,7 +78,7 @@ with sync_playwright() as p:
     ok(sql("select count(*) from fee_payments where sync_issue is not null")=="1","double payment flagged")
     ok("already paid" in a.inner_text(".content"),"device A shows double-payment warning")
     # live: B sees A's attendance
-    b.goto(B+"/classes"); ready(b); ok("2 students marked present" in b.inner_text(".tiles"),"overview: 2 present today")
+    b.goto(B+"/classes"); ready(b); ok("2 students marked present" in b.inner_text(".stats"),"overview: 2 present today")
     b.screenshot(path="/tmp/clsover.png")
     # attendance page + absent sms for other class
     a.goto(B+"/classes/attendance"); ok("Present" in a.inner_text(".content") and "2" in a.inner_text(".tiles"),"class-wise sheet")

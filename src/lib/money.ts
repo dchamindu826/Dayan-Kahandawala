@@ -26,13 +26,13 @@ export function todayLK(now = new Date()): string {
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 export const isDate = (s: unknown): s is string => typeof s === "string" && isoDate.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
 
-function shift(d: string, { days = 0, months = 0 }: { days?: number; months?: number }) {
+export function shift(d: string, { days = 0, months = 0 }: { days?: number; months?: number }) {
   const x = new Date(`${d}T00:00:00Z`);
   if (months) x.setUTCMonth(x.getUTCMonth() + months, 1);
   if (days) x.setUTCDate(x.getUTCDate() + days);
   return x.toISOString().slice(0, 10);
 }
-const monthStart = (d: string) => `${d.slice(0, 7)}-01`;
+export const monthStart = (d: string) => `${d.slice(0, 7)}-01`;
 const monthEnd = (d: string) => shift(shift(monthStart(d), { months: 1 }), { days: -1 });
 
 export const PERIODS = {

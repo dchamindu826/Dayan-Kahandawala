@@ -16,7 +16,7 @@ with sync_playwright() as p:
     # second branch
     pg.goto(B+"/admin/branches"); pg.click("text=+ Add branch"); pg.fill(".sheet input[name=name]","Colombo branch"); sheet_save(pg,"Save branch")
     # incomes
-    pg.goto(B+"/admin/income"); ok(pg.locator(".side-nav >> text=Reports").count()==1,"Money menu present")
+    pg.goto(B+"/admin/income"); ok(pg.locator(".snav >> text=Reports").count()==1,"Money menu present")
     def add_income(date,branch,desc,amt,method="cash"):
         pg.click("text=+ Add income"); pg.fill(".sheet input[name=entryDate]",date); pg.select_option(".sheet select[name=branchId]",label=branch)
         pg.fill(".sheet input[name=description]",desc); pg.fill(".sheet input[name=amount]",amt); pg.select_option(".sheet select[name=method]",method); sheet_save(pg,"Save income")
@@ -56,15 +56,15 @@ with sync_playwright() as p:
     with pg.expect_download() as dl: pg.goto(B+"/admin/reports?period=week"); pg.click("text=Download CSV")
     csv=open(dl.value.path(),encoding="utf-8-sig").read()
     ok(csv.count("\n")==6 and "Entered twice" not in csv and '"-30000.00"' not in csv and "'-30000.00" in csv,"CSV 5 rows, voided excluded, formula-safe")
-    pg.goto(B+"/admin"); ok("Net this month" in pg.inner_text(".content"),"overview money tiles")
+    pg.goto(B+"/admin"); ok("Net profit" in pg.inner_text(".content") and "Income vs expenses" in pg.inner_text(".content"),"overview money stats and 6-month chart")
     pg.screenshot(path="/tmp/overview.png")
     # restricted accountant for Colombo branch
     pg.goto(B+"/admin/users"); pg.click("text=+ Add user"); pg.fill(".sheet input[name=name]","Saman Accountant"); pg.fill(".sheet input[name=phone]","0761112222")
     pg.select_option(".sheet select[name=roleId]",label="Accountant"); pg.locator(".sheet label.check",has_text="Colombo branch").locator("input").check()
     pg.click(".sheet button:has-text('Create user')"); pg.wait_for_selector(".sheet .alert.ok"); temp=pg.inner_text(".sheet div[style*='dashed']").strip()
     ctx=br.new_context(bypass_csp=True); a=ctx.new_page()
-    login(a,"0761112222",temp); a.fill("input[name=current]",temp); a.fill("input[name=next]","saman-acc-2026"); a.fill("input[name=confirm]","saman-acc-2026"); a.click("button:has-text('Save password')"); a.wait_for_url(re.compile("/select"))
-    ok("/select" in a.url,"accountant (admin+classes perms) gets picker")
+    login(a,"0761112222",temp); a.fill("input[name=current]",temp); a.fill("input[name=next]","saman-acc-2026"); a.fill("input[name=confirm]","saman-acc-2026"); a.click("button:has-text('Save password')"); a.wait_for_url(re.compile(r"/admin$"))
+    ok(a.url.endswith("/admin"),"accountant (admin+classes perms) lands on the Admin panel")
     a.goto(B+"/admin/reports?period=week"); tiles=a.inner_text(".tiles")
     ok("18,000.5" in tiles and "25,000" not in tiles,"accountant only sees own branch")
     a.goto(B+"/admin/users"); ok("/forbidden" in a.url,"accountant blocked from users")

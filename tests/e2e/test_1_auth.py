@@ -13,8 +13,8 @@ with sync_playwright() as p:
     pg.wait_for_selector(".alert"); ok("Wrong phone number or password" in pg.inner_text(".alert"),"wrong password message")
     pg.fill("input[name=password]","local-test-pw"); pg.click("button[type=submit]")
     pg.wait_for_url(re.compile(r"/admin")); ok(pg.url.endswith("/admin"),"super admin returns to next=/admin")
-    pg.goto(B+"/select"); ok(pg.locator(".sel-tile").count()==3,"picker shows 3 systems")
-    pg.screenshot(path="/tmp/select.png")
+    pg.goto(B+"/select"); pg.wait_for_url(re.compile(r"/admin$")); ok(pg.url.endswith("/admin"),"no picker: super admin lands on the Admin panel")
+    ok(pg.locator(".me-menu a",has_text="Open Costume POS").count()==1 and pg.locator(".me-menu a",has_text="Open Class dashboard").count()==1,"account menu links to the other systems")
     # branch
     pg.goto(B+"/admin/branches"); pg.click("text=+ Add branch")
     pg.fill(".sheet input[name=name]","Kandy main studio"); pg.fill(".sheet input[name=phone]","0812234567")
@@ -31,13 +31,13 @@ with sync_playwright() as p:
     pg.click(".sheet button:has-text('Done')"); pg.wait_for_selector("text=0715551234",state="detached",timeout=2000) if False else None
     ok("071 555 1234" in pg.inner_text("table"),"user listed with normalised phone")
     pg.screenshot(path="/tmp/users.png")
-    pg.click("text=Sign out"); pg.wait_for_url(re.compile("/login"))
+    pg.click(".me > summary"); pg.click(".me-menu button:has-text('Sign out')"); pg.wait_for_url(re.compile("/login"))
     # staff login
     pg.fill("input[name=phone]","0715551234"); pg.fill("input[name=password]",temp); pg.click("button[type=submit]")
     pg.wait_for_url(re.compile("/account/password")); ok(True,"temp password forces change")
     pg.fill("input[name=current]",temp); pg.fill("input[name=next]","nimali-pos-2026"); pg.fill("input[name=confirm]","nimali-pos-2026"); pg.click("button:has-text('Save password')")
     pg.wait_for_url(re.compile(r"/pos$")); ok(True,"single-system user goes straight to POS")
-    nav=pg.inner_text(".side-nav"); ok("Punch in & out" in nav and "Stock hub" not in nav,"POS nav filtered by permission")
+    nav=pg.inner_text(".snav"); ok("Punch in & Out" in nav and "Stock manage hub" not in nav,"POS nav filtered by permission")
     pg.screenshot(path="/tmp/pos.png")
     pg.goto(B+"/admin"); ok(pg.url.endswith("/pos"),"POS user blocked from admin -> back to POS")
     pg.goto(B+"/pos/stock"); ok("/forbidden" in pg.url,"POS user blocked from Stock hub page")

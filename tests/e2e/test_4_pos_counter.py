@@ -51,7 +51,7 @@ with sync_playwright() as p:
     # ---- conflict: B offline issues KAN-A-HEAD-002, A online issues same piece
     Bc.set_offline(True); b.goto(B+"/pos/punch") if False else None
     b.evaluate("window.dispatchEvent(new Event('offline'))")
-    b.click("text=Punch in & out"); b.wait_for_selector("text=Scan pieces")
+    b.click(".sh:has-text('Punch in & Out')"); b.click(".secsub a:has-text('Punch out (issue)')"); b.wait_for_selector("text=Scan pieces")
     scan(b,"KAN-A-HEAD-002"); b.fill("input[placeholder*='199012345678']","901234567V"); b.fill("label:has-text('Name') input","Offline Customer"); b.fill("label:has-text('Rent for') input","1500")
     b.click("button:has-text('Issue & print bill')")
     try: b.wait_for_selector(".receipt",timeout=4000)

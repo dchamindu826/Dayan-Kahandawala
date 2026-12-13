@@ -133,9 +133,19 @@ export async function assertPermission(permission: string): Promise<SessionUser>
 }
 
 /** Where to send a user right after login. */
+/**
+ * Where a user lands after signing in, decided by their role (no picker):
+ * anyone with an Admin permission opens the Admin panel, then the POS, then the Class dashboard.
+ * The sidebar links to the other systems they can open.
+ */
+export function homeSystem(user: Pick<SessionUser, "systems">): SystemKey | null {
+  for (const s of ["admin", "pos", "classes"] as const) if (user.systems.includes(s)) return s;
+  return null;
+}
+
 export function homeFor(user: Pick<SessionUser, "systems">): string {
-  if (user.systems.length === 1) return systemHome(user.systems[0]);
-  return "/select";
+  const s = homeSystem(user);
+  return s ? systemHome(s) : "/login";
 }
 
 // ---------- login rate limit ----------

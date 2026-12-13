@@ -1,47 +1,76 @@
-import type { NavSection } from "@/components/AppShell";
+import type { NavEntry } from "@/components/AppShell";
 import { systemLink } from "./urls";
 import type { SystemKey } from "./permissions";
 
-/** Navigation for the two installable apps. Sections without a page yet show a "coming next" screen. */
-export const APP_NAV: Record<"pos" | "classes", NavSection[]> = {
+/** Sidebar sections of each system, numbered in this order (Overview is always first). */
+export const APP_NAV: Record<SystemKey, NavEntry[]> = {
+  admin: [
+    {
+      href: "/users",
+      label: "Users & Roles",
+      subs: [
+        { href: "/users", label: "Users", permission: "admin.users" },
+        { href: "/roles", label: "Roles & permissions", permission: "admin.users" },
+      ],
+    },
+    { href: "/branches", label: "Branches", permission: "admin.branches" },
+    { href: "/income", label: "Income", permission: "admin.income" },
+    { href: "/expenses", label: "Expenses", permission: "admin.expenses" },
+    { href: "/reports", label: "Reports", permission: "admin.reports" },
+    { href: "/audit", label: "Audit trail", permission: "admin.audit" },
+  ],
   pos: [
-    { items: [{ href: "/", label: "Overview", icon: "★" }] },
     {
-      title: "Counter",
-      items: [
-        { href: "/punch", label: "Punch in & out", icon: "⇄", permission: "pos.punch_out" },
-        { href: "/on-rent", label: "On rent", icon: "⏱", permission: "pos.on_rent" },
-        { href: "/customers", label: "Customers", icon: "👤", permission: "pos.customers" },
+      href: "/stock",
+      label: "Stock manage hub",
+      subs: [
+        { href: "/stock", label: "Costumes & jewellery", permission: "pos.stock" },
+        { href: "/stock/in", label: "Stock in", permission: "pos.stock" },
+        { href: "/stock/items", label: "All pieces", permission: "pos.stock" },
       ],
     },
     {
-      title: "Stock",
-      items: [
-        { href: "/stock", label: "Stock hub", icon: "▤", permission: "pos.stock" },
-        { href: "/loyalty", label: "Loyalty & discounts", icon: "♥", permission: "pos.loyalty" },
-        { href: "/audit", label: "Audit trail", icon: "🧾", permission: "pos.audit" },
+      href: "/punch",
+      label: "Punch in & Out",
+      subs: [
+        { href: "/punch", label: "Punch out (issue)", permission: "pos.punch_out" },
+        { href: "/punch?tab=in", label: "Punch in (return)", permission: "pos.punch_in" },
       ],
     },
+    { href: "/on-rent", label: "On rent", permission: "pos.on_rent" },
+    { href: "/customers", label: "Customers", permission: "pos.customers" },
+    { href: "/loyalty", label: "Loyalty", permission: "pos.loyalty" },
+    { href: "/audit", label: "Audit trail", permission: "pos.audit" },
   ],
   classes: [
-    { items: [{ href: "/", label: "Overview", icon: "★" }] },
     {
-      title: "Daily",
-      items: [
-        { href: "/portal", label: "Student portal", icon: "⌁", permission: "classes.portal" },
-        { href: "/attendance", label: "Attendance", icon: "✓", permission: "classes.attendance" },
+      href: "/timetable",
+      label: "Classes & Time Table",
+      subs: [
+        { href: "/timetable", label: "Time table", permission: "classes.classes" },
+        { href: "/cards", label: "Class cards", permission: "classes.people" },
       ],
     },
     {
-      title: "Manage",
-      items: [
-        { href: "/timetable", label: "Classes & time table", icon: "▦", permission: "classes.classes" },
-        { href: "/people", label: "Students & teachers", icon: "👥", permission: "classes.people" },
-        { href: "/salaries", label: "Salaries", icon: "Rs", permission: "classes.salaries" },
-        { href: "/reports", label: "Reports", icon: "↗", permission: "classes.reports" },
-        { href: "/settings", label: "SMS & settings", icon: "✉", permission: "classes.settings" },
+      href: "/people",
+      label: "Students & Teachers",
+      subs: [
+        { href: "/people", label: "Students", permission: "classes.people" },
+        { href: "/people?tab=teachers", label: "Teachers", permission: "classes.people" },
       ],
     },
+    {
+      href: "/attendance",
+      label: "Attendance",
+      subs: [
+        { href: "/attendance", label: "Class wise", permission: "classes.attendance" },
+        { href: "/attendance?tab=student", label: "Student wise", permission: "classes.attendance" },
+      ],
+    },
+    { href: "/reports", label: "Reports", permission: "classes.reports" },
+    { href: "/salaries", label: "Salaries", permission: "classes.salaries" },
+    { href: "/portal", label: "Student Portal", permission: "classes.portal" },
+    { href: "/settings", label: "Branches & SMS", permission: "classes.settings" },
   ],
 };
 
