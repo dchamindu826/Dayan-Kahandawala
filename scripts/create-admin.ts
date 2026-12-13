@@ -25,15 +25,17 @@ const out = new Writable({
   },
 });
 const rl = createInterface({ input: process.stdin, output: out, terminal: true });
+// The question is printed by readline itself (printing it separately got wiped by the
+// terminal's line redraw). For passwords, typing is hidden after the question is shown.
 const ask = (q: string, hidden = false) =>
   new Promise<string>((resolve) => {
-    process.stdout.write(q);
-    muted = hidden;
-    rl.question("", (a) => {
+    muted = false;
+    rl.question(q, (a) => {
       muted = false;
       if (hidden) process.stdout.write("\n");
       resolve(a.trim());
     });
+    muted = hidden;
   });
 
 async function main() {
