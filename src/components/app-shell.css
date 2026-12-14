@@ -3,10 +3,9 @@
 
 /* ---- sidebar ---- */
 .side { position: sticky; top: 0; height: 100dvh; padding: 16px 12px; display: flex; flex-direction: column; gap: 2px; overflow: auto; background: var(--card); border-right: 1px solid var(--line); scrollbar-width: thin; }
-.brand { display: block; padding: 4px 6px 14px; margin-bottom: 10px; border-bottom: 1px solid var(--line); text-decoration: none; }
-.brand img { width: 100%; max-width: 184px; height: auto; display: block; }
-:root[data-theme="dark"] .brand img { background: #fff; border-radius: 8px; padding: 6px; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .brand img { background: #fff; border-radius: 8px; padding: 6px; } }
+/* The logo is white lettering made for a dark ground, so it sits on deep plum */
+.brand { display: grid; place-items: center; padding: 14px 12px; margin-bottom: 12px; border-radius: 12px; background: #2a0f29; text-decoration: none; }
+.brand img { width: 100%; max-width: 186px; height: auto; display: block; }
 .brand span { display: none; }
 
 .side .branchbox { display: grid; gap: 6px; margin: 0 0 12px; padding: 10px; border-radius: 10px; background: var(--soft); box-shadow: none; flex-wrap: nowrap; }
@@ -36,8 +35,13 @@
 .secsub a:hover { color: var(--ink); background: var(--hover); }
 .secsub a.on { background: var(--mag); color: #fff; font-weight: 600; }
 
-.side-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.side-foot { padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
 .side-foot .conn { display: none; }
+/* Dancing ves dancer above the account box; hidden when the screen is short */
+/* Dancer photo above the account box (its black stage matches the logo block); hidden when the screen is short */
+.side-stage { margin-top: auto; margin-bottom: 4px; border-radius: 12px; background: #000; overflow: hidden; }
+.side-stage img { display: block; width: 100%; height: auto; }
+@media (max-height: 760px) { .side-stage { display: none; } .side-foot { margin-top: auto; } }
 .me { position: relative; }
 .me > summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 10px; cursor: pointer; }
 .me > summary:hover { background: var(--hover); }
@@ -60,8 +64,9 @@
 .appearance { display: grid; gap: 6px; padding: 8px 6px 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 .appearance > span { font-size: 12.5px; color: var(--muted); font-weight: 600; }
 .mode { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; background: var(--soft); border-radius: 8px; padding: 2px; }
-.mode button { border: 0; background: none; font: 600 13px var(--font); color: var(--muted); padding: 6px 0; border-radius: 6px; cursor: pointer; min-height: 32px; }
-.mode button.on { background: var(--mag); color: #fff; }
+.me-menu .mode button { display: grid; place-items: center; width: auto; min-height: 34px; padding: 0; border: 0; border-radius: 6px; background: none; font: 600 13.5px var(--font); color: var(--muted); cursor: pointer; text-align: center; }
+.me-menu .mode button:hover { background: var(--hover); color: var(--ink); }
+.me-menu .mode button.on { background: var(--mag); color: #fff; }
 
 .conn { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; padding: 7px 10px; border-radius: 8px; }
 .conn i { width: 8px; height: 8px; border-radius: 50%; }
@@ -70,7 +75,6 @@
 
 /* ---- content ---- */
 .content { min-width: 0; width: 100%; padding: 26px 30px 60px; align-self: start; }
-.content > * { max-width: 1400px; }
 .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
 .page-head h1 { margin: 0; font-size: clamp(32px, 4vw, 44px); line-height: .98; font-weight: 900; font-stretch: 75%; letter-spacing: -.005em; }
 .page-head p { margin: 6px 0 0; color: var(--muted); }
@@ -278,6 +282,7 @@ code { font: 700 13px var(--font); font-variant-numeric: tabular-nums; letter-sp
   .ovbtn, .sh { width: auto; }
   .sec.open { width: 100%; }
   .side-foot { margin-top: 8px; }
+  .side-stage { display: none; }
   .me-menu { top: calc(100% + 8px); bottom: auto; }
   .content { padding: 16px 14px 50px; }
   .band { margin: -16px -14px 20px; padding: 20px 14px 0; }

@@ -68,6 +68,10 @@ export default function AppShell({
         <Suspense fallback={<nav className="snav" />}>
           <SideNav root={root} overview={{ href: root, label: "Overview" }} entries={entries} />
         </Suspense>
+        <div className="side-stage" aria-hidden>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/sidebar-dancer.jpg" alt="" width={460} height={478} />
+        </div>
         <div className="side-foot">
           {offline && <ConnectionBadge />}
           <details className="me">
