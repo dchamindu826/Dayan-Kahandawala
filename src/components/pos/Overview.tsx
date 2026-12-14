@@ -4,16 +4,15 @@ import Link from "next/link";
 import { usePos } from "@/lib/pos/client/usePos";
 import { fmtTime, lkr, stateOf } from "@/lib/pos/client/derive";
 import { addDays, dateOf, todayLK } from "@/lib/pos/rules";
-import Icon from "../Icons";
-import { greeting, longDate } from "@/lib/greet";
+import { dayMonthYear, weekday } from "@/lib/greet";
+import { Band, Minis } from "../Blocks";
 
 type Links = { punch: string; onRent: string; stock: string; stockIn: string; customers: string; set: string };
 type Can = { out: boolean; in: boolean; stock: boolean; customers: boolean };
 
-const AV = ["#b05fc9", "#d0567f", "#c77d1a", "#2f8f83", "#4a6fd1", "#7b3f8c"];
 const initials = (n: string) => n.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 
-export default function Overview({ name, links, can }: { name: string; links: Links; can: Can }) {
+export default function Overview({ links, can }: { links: Links; can: Can }) {
   const v = usePos();
   const t = todayLK();
   if (!v.ready) return <div className="empty glass"><strong>Loading the counter…</strong></div>;
@@ -57,109 +56,112 @@ export default function Overview({ name, links, can }: { name: string; links: Li
   const recent = [...rentals].sort((a, b) => b.issuedAt.localeCompare(a.issuedAt)).slice(0, 8);
   const attention = [...late, ...dueToday.filter((x) => x.s.late === 0)];
 
+  const branchName = v.branches.find((b) => b.id === v.branchId)?.name;
+  const latePieces = late.reduce((a, x) => a + x.s.out, 0);
   return (
     <>
-      <header className="page-head">
-        <div>
-          <h1>Overview</h1>
-          <p>{greeting()}, {name.split(" ")[0]} · {longDate()}</p>
-        </div>
-        <div className="page-actions">
-          {can.out && <Link className="btn" href={links.punch}><Icon name="out" size={18} /> Punch out</Link>}
-          {can.in && <Link className="btn" href={`${links.punch}?tab=in`}><Icon name="in" size={18} /> Punch in</Link>}
-          {can.stock && <Link className="btn ghost" href={links.stockIn}>Stock in</Link>}
-        </div>
-      </header>
+      <Band
+        title={`Counter, ${weekday()}`}
+        sub={`${dayMonthYear()}${branchName ? `, ${branchName}` : ""}`}
+        actions={
+          <>
+            {can.out && <Link className="btn sun" href={links.punch}>Punch out</Link>}
+            {can.in && <Link className="btn" href={`${links.punch}?tab=in`}>Punch in</Link>}
+            {can.stock && <Link className="btn ghost" href={links.stockIn}>Stock in</Link>}
+          </>
+        }
+        nums={[
+          { value: count("in_stock"), label: "pieces on the shelf", hint: `of ${items.length} pieces` },
+          { value: out.reduce((a, x) => a + x.s.out, 0), label: "out with dancers", hint: `${out.length} open bills` },
+          { value: late.length, label: "late bills", hint: `${latePieces} pieces overdue`, sun: late.length > 0 },
+          { value: lkr(todays.reduce((a, r) => a + r.netRentCents, 0)), label: "rent taken today", hint: `${todays.length} bill${todays.length === 1 ? "" : "s"} today` },
+        ]}
+      />
+      <Minis
+        items={[
+          { value: dueToday.length, label: "bills due back today" },
+          { value: count("damaged"), label: "pieces in repair" },
+          { value: count("lost"), label: "pieces lost" },
+          { value: lkr(deposits), label: "deposits held now" },
+          { value: lkr(refundToday), label: "refunded today" },
+        ]}
+      />
 
-      <div className="tiles">
-        <div className="tile glass hi"><span>Pieces in stock</span><strong>{count("in_stock")}</strong><small>{items.length} pieces in total</small></div>
-        <div className="tile glass"><span>Out on rent</span><strong>{out.reduce((a, x) => a + x.s.out, 0)}</strong><small>{out.length} open bills</small></div>
-        <div className="tile glass"><span>Overdue pieces</span><strong className={late.length ? "neg" : ""}>{late.reduce((a, x) => a + x.s.out, 0)}</strong><small>{late.length} late bills</small></div>
-        <div className="tile glass"><span>Due back today</span><strong>{dueToday.reduce((a, x) => a + x.s.out, 0)}</strong><small>{dueToday.length} bills</small></div>
-        <div className="tile glass"><span>In repair</span><strong>{count("damaged")}</strong></div>
-        <div className="tile glass"><span>Lost</span><strong>{count("lost")}</strong></div>
-      </div>
-      <div className="tiles">
-        <div className="tile glass"><span>Rent taken today</span><strong>{lkr(todays.reduce((a, r) => a + r.netRentCents, 0))}</strong></div>
-        <div className="tile glass"><span>Bills today</span><strong>{todays.length}</strong></div>
-        <div className="tile glass"><span>Deposits held now</span><strong>{lkr(deposits)}</strong></div>
-        <div className="tile glass"><span>Refunded today</span><strong>{lkr(refundToday)}</strong></div>
-      </div>
-
-      <div className="ovg two">
-        <section className="card glass">
-          <div className="ch"><h2>Needs attention</h2>{attention.length > 0 && <Link href={links.onRent}>On rent</Link>}</div>
+      <div className="ovg">
+        <section className="blk">
+          <div className="ch"><h2>Late and due back</h2>{attention.length > 0 && <Link href={links.onRent}>All on rent</Link>}</div>
           {attention.length === 0 ? (
-            <p className="muted" style={{ margin: 0 }}>Nothing overdue or due today.</p>
+            <p className="muted">Nothing is late or due back today.</p>
           ) : (
             attention.slice(0, 6).map(({ r, s }) => {
               const c = v.customerById.get(r.customerId);
               return (
-                <div key={r.id} className="lrow">
-                  <div className="pc">
-                    <div>
-                      <b>{c?.name ?? "Customer"}</b>
-                      <small><code>{r.billCode}</code> · {s.out} pcs still out</small>
-                    </div>
+                <div key={r.id} className="orow">
+                  {s.late > 0 ? <span className="day">{s.late}d</span> : <span className="day t">Today</span>}
+                  <div>
+                    <b>{c?.name ?? "Customer"}</b>
+                    <small>{r.billCode}, {s.out} pieces still out{c?.phone ? `, ${c.phone}` : ""}</small>
                   </div>
-                  {s.late > 0 ? <span className="badge late">{s.late} day{s.late > 1 ? "s" : ""} late</span> : <span className="badge today">Due today</span>}
+                  <Link className="btn ghost sm" href={links.onRent}>Open</Link>
                 </div>
               );
             })
           )}
         </section>
 
-        <section className="card glass">
-          <h2>Rent taken — last 7 days</h2>
-          <div className="mbars" style={{ ["--n" as string]: 7, height: 180 }}>
-            {days.map((d, i) => (
-              <div key={d} className="mb" title={`${d}: ${lkr(perDay[i])}`}>
-                <div className="mbp"><b style={{ height: `${(perDay[i] / maxDay) * 100}%`, background: d === t ? "#0f8a57" : "#7b3f8c" }} /></div>
-                <span>{new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" })}</span>
-              </div>
-            ))}
-          </div>
-          <p className="muted" style={{ margin: "10px 0 0", fontSize: 14 }}>Week total {lkr(perDay.reduce((a, b) => a + b, 0))}</p>
-        </section>
-
-        <section className="card glass">
-          <div className="ch"><h2>Full costumes ready to rent</h2>{can.stock && <Link href={links.stock}>Stock hub</Link>}</div>
+        <section className="blk">
+          <div className="ch"><h2>Full sets on the shelf</h2>{can.stock && <Link href={links.stock}>Stock hub</Link>}</div>
           {sets.length === 0 ? (
-            <p className="muted" style={{ margin: 0 }}>No complete costume sets in stock yet.</p>
+            <p className="muted">No complete costume sets in stock yet.</p>
           ) : (
-            sets.slice(0, 8).map((x) => (
-              <div key={x.s.id} className="lrow">
-                <div className="pc">
+            sets.slice(0, 6).map((x) => {
+              const body = (
+                <>
                   {x.s.photoId ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={`/api/media/${x.s.photoId}`} alt="" className="th" />
+                    <img src={`/api/media/${x.s.photoId}`} alt="" />
                   ) : (
-                    <span className="th ph">{v.catById.get(x.s.categoryId)?.code}</span>
+                    <span className="ph">{v.catById.get(x.s.categoryId)?.code}</span>
                   )}
-                  {can.stock ? <Link href={`${links.set}${x.s.id}`}>{x.label}</Link> : <span>{x.label}</span>}
-                </div>
-                <div className="pc" style={{ minWidth: 150 }}>
-                  <div className="prog" style={{ width: 90, margin: 0 }}><i style={{ width: `${(x.ready / x.total) * 100}%` }} /></div>
-                  <b className="num">{x.ready}</b><span className="muted">/ {x.total}</span>
-                </div>
-              </div>
-            ))
+                  <div>
+                    <b>{v.catById.get(x.s.categoryId)?.name}</b>
+                    <small>{x.s.name}, {x.ready} of {x.total} ready</small>
+                    <div className={`meter${x.total > 12 ? " long" : ""}`}>
+                      {Array.from({ length: Math.min(x.total, 24) }, (_, i) => <i key={i} className={i < x.ready ? "f" : ""} />)}
+                    </div>
+                  </div>
+                  <em>{x.ready}</em>
+                </>
+              );
+              return can.stock ? <Link key={x.s.id} className="setrow" href={`${links.set}${x.s.id}`}>{body}</Link> : <div key={x.s.id} className="setrow">{body}</div>;
+            })
           )}
         </section>
 
-        <section className="card glass">
-          <div className="ch"><h2>Top customers</h2>{can.customers && top.length > 0 && <Link href={links.customers}>All customers</Link>}</div>
+        <section className="blk">
+          <h2>Rent this week</h2>
+          <div className="wk">
+            {days.map((d, i) => (
+              <div key={d} className={d === t ? "now" : ""} title={`${d}: ${lkr(perDay[i])}`}>
+                <div className="bp"><i style={{ height: `${(perDay[i] / maxDay) * 100}%` }} /></div>
+                {new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" })}
+              </div>
+            ))}
+          </div>
+          <p className="muted" style={{ margin: "10px 0 0" }}>Last 7 days: {lkr(perDay.reduce((a, b) => a + b, 0))}</p>
+        </section>
+
+        <section className="blk">
+          <div className="ch"><h2>Best customers</h2>{can.customers && top.length > 0 && <Link href={links.customers}>All customers</Link>}</div>
           {top.length === 0 ? (
-            <p className="muted" style={{ margin: 0 }}>No customers yet.</p>
+            <p className="muted">No customers yet.</p>
           ) : (
-            top.map(([id, x], i) => {
+            top.map(([id, x]) => {
               const c = v.customerById.get(id);
               return (
-                <div key={id} className="lrow">
-                  <div className="pc">
-                    <span className="av" style={{ background: AV[i % AV.length] }}>{initials(c?.name ?? "?")}</span>
-                    <div><b>{c?.name ?? "Customer"}</b><small>{x.n} bill{x.n > 1 ? "s" : ""}</small></div>
-                  </div>
+                <div key={id} className="orow">
+                  <span className="av">{initials(c?.name ?? "?")}</span>
+                  <div><b>{c?.name ?? "Customer"}</b><small>{x.n} bill{x.n > 1 ? "s" : ""}</small></div>
                   <b className="num">{lkr(x.cents)}</b>
                 </div>
               );
@@ -168,7 +170,7 @@ export default function Overview({ name, links, can }: { name: string; links: Li
         </section>
       </div>
 
-      <section className="card glass" style={{ overflowX: "auto", marginTop: 18 }}>
+      <section className="card glass" style={{ overflowX: "auto", marginTop: 28 }}>
         <h2>Latest bills</h2>
         {recent.length === 0 ? (
           <p className="muted" style={{ margin: 0 }}>

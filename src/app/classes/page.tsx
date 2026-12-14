@@ -9,7 +9,6 @@ export default async function ClassesHome() {
   const has = (p: string) => user.permissions.includes(p);
   return (
     <ClassOverview
-      name={user.name}
       can={{ portal: has("classes.portal"), people: has("classes.people"), classes: has("classes.classes") }}
       links={{
         portal: systemLink("classes", "/portal"),

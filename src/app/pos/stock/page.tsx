@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { asc, isNull } from "drizzle-orm";
+import { asc } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { fullSets, partCounts } from "@/lib/pos/stock-queries";

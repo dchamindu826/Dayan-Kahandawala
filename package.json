@@ -18,6 +18,7 @@
     "start:render": "drizzle-kit migrate && tsx scripts/ensure-admin.ts && HOSTNAME=0.0.0.0 node .next/standalone/server.js"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
     "next": "15.5.29",

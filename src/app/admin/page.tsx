@@ -1,13 +1,13 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lte, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { Hero, Stat } from "@/components/Blocks";
+import { Band, Minis } from "@/components/Blocks";
 import Icon from "@/components/Icons";
 import { systemHome, systemLink } from "@/lib/urls";
 import { branchScope, incomeBySource, series, totals } from "@/lib/ledger";
 import { EXPENSE_CATEGORIES, lkr, monthStart, shift, todayLK } from "@/lib/money";
 import { healthReport } from "@/lib/health";
-import { greeting, longDate } from "@/lib/greet";
+import { dayMonthYear, weekday } from "@/lib/greet";
 import { AddExpenseSheet, AddIncomeSheet } from "./MoneyForms";
 import { UserSheet } from "./users/UserForms";
 
@@ -73,8 +73,8 @@ export default async function AdminHome() {
   const src = (k: string) => sources.find((s) => s.key === k)?.c ?? 0;
   const posIncome = src("pos_rent") + src("pos_damage") + src("pos_other");
   const money = [
-    ...latestIn.map((r) => ({ in: true, d: r.d, at: r.at, title: r.source === "class_fee" ? "Classes · Class fee" : r.source.startsWith("pos") ? "POS · Costume rent" : "Other income", detail: r.what, b: r.b, c: r.c })),
-    ...latestOut.map((r) => ({ in: false, d: r.d, at: r.at, title: `Expense · ${r.what}`, detail: r.to ?? "", b: r.b, c: r.c })),
+    ...latestIn.map((r) => ({ in: true, d: r.d, at: r.at, title: r.source === "class_fee" ? "Class fee" : r.source.startsWith("pos") ? "Costume rent" : "Other income", detail: r.source === "manual" ? r.what : "", b: r.b, c: r.c })),
+    ...latestOut.map((r) => ({ in: false, d: r.d, at: r.at, title: r.what, detail: r.to ?? "", b: r.b, c: r.c })),
   ]
     .sort((a, b) => b.d.localeCompare(a.d) || b.at.getTime() - a.at.getTime())
     .slice(0, 6);
@@ -84,13 +84,12 @@ export default async function AdminHome() {
   const opts = myBranches.map((b) => ({ id: b.id, name: b.name }));
   const systems = user.systems.filter((s) => s !== "admin");
 
+  const monthWord = new Date(`${mFrom}T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
   return (
     <>
-      <Hero
-        eyebrow={`Admin panel · ${scope ? myBranches.map((b) => b.name).join(", ") || "your branches" : "all branches"}`}
-        title={`${greeting()}, ${user.name.split(" ")[0]}`}
-        sub={longDate()}
-        line={`${users.active} active users · ${branches.length} branch${branches.length === 1 ? "" : "es"} · POS and Class dashboard connected`}
+      <Band
+        title={seesMoney ? `${monthWord} so far` : `Admin, ${weekday()}`}
+        sub={`Up to ${dayMonthYear()}, ${scope ? myBranches.map((b) => b.name).join(" and ") || "your branches" : "all branches"}. ${users.active} active users, ${branches.length} branch${branches.length === 1 ? "" : "es"}.`}
         actions={
           <>
             {has("admin.income") && <AddIncomeSheet branches={opts} today={today} />}
@@ -98,72 +97,85 @@ export default async function AdminHome() {
             {has("admin.users") && <UserSheet roles={roles.filter((r) => user.isSuperAdmin || !r.isSuperAdmin).map((r) => ({ id: r.id, name: r.name }))} branches={branches} />}
           </>
         }
+        nums={
+          m && prev
+            ? [
+                { value: lkr(m.income), label: "income", hint: growth === null ? `${m.incomeCount} entries` : `${growth >= 0 ? "+" : ""}${growth}% on ${short(pFrom)} to ${short(pTo)}` },
+                { value: lkr(m.expenses), label: "expenses", hint: `${short(pFrom)} to ${short(pTo)}: ${lkr(prev.expenses)}` },
+                { value: lkr(m.net), label: "net profit", hint: m.income ? `${Math.round((m.net / m.income) * 100)}% of income` : "No income yet", sun: m.net < 0 },
+              ]
+            : [
+                { value: users.active, label: "active users" },
+                { value: branches.length, label: branches.length === 1 ? "branch" : "branches" },
+              ]
+        }
       />
 
-      {m && prev && (
-        <div className="stats">
-          <Stat icon="up" label="Income this month" value={lkr(m.income)} hint={growth === null ? `${m.incomeCount} entries` : `${growth >= 0 ? "+" : ""}${growth}% vs ${short(pFrom)}–${short(pTo)}`} />
-          <Stat icon="down" tone="warn" label="Expenses this month" value={lkr(m.expenses)} hint={`${short(pFrom)}–${short(pTo)}: ${lkr(prev.expenses)}`} />
-          <Stat icon="scale" label="Net profit" value={<span className={m.net < 0 ? "neg" : ""}>{lkr(m.net)}</span>} hint={m.income ? `${Math.round((m.net / m.income) * 100)}% margin` : "No income yet"} />
-          <Stat icon="shirt" label="POS income" value={lkr(posIncome)} hint="Costume rent + damages" />
-          <Stat icon="cap" label="Class fees" value={lkr(src("class_fee"))} hint={scope ? "Your branches" : "All branches"} />
-        </div>
+      {m && (
+        <Minis
+          items={[
+            { value: lkr(posIncome), label: "from costume rent" },
+            { value: lkr(src("class_fee")), label: "from class fees" },
+            { value: lkr(m.income - posIncome - src("class_fee")), label: "other income" },
+            { value: m.incomeCount, label: "income entries" },
+          ]}
+        />
       )}
 
       {branches.length === 0 && (
         <div className="card glass">
-          <h2>Getting started</h2>
+          <h2>Start with a branch</h2>
           <p className="muted" style={{ margin: 0 }}>
-            Add your first branch, then create users for the front desk and teachers. <a href={systemLink("admin", "/branches")}>Add a branch →</a>
+            Add your first branch, then create users for the front desk and teachers. <a href={systemLink("admin", "/branches")}>Add a branch</a>
           </p>
         </div>
       )}
 
-      <div className="ovg">
+      <div className="ovg wide">
         {six ? (
-          <section className="card glass">
+          <section className="blk">
             <div className="ch">
-              <h2>Income vs expenses — 6 months</h2>
-              <span className="legend2"><i style={{ background: "#7b3f8c" }} />Income<i style={{ background: "#e0a43a" }} />Expenses</span>
+              <h2>Six months of income and expenses</h2>
+              <span className="legend2"><i style={{ background: "var(--mag)" }} />Income<i style={{ background: "var(--sun)" }} />Expenses</span>
             </div>
-            <div className="mbars" style={{ ["--n" as string]: points.length }}>
+            <div className="wk" style={{ ["--n" as string]: points.length, height: 240 }}>
               {points.map((p) => {
                 const net = p.income - p.expenses;
                 return (
-                  <div key={p.key} className="mb" title={`${p.key}: income ${lkr(p.income)}, expenses ${lkr(p.expenses)}`}>
-                    <div className="mbp">
-                      <b style={{ height: `${(p.income / maxBar) * 100}%`, background: "#7b3f8c" }} />
-                      <b style={{ height: `${(p.expenses / maxBar) * 100}%`, background: "#e0a43a" }} />
+                  <div key={p.key} title={`${p.key}: income ${lkr(p.income)}, expenses ${lkr(p.expenses)}`}>
+                    <div className="bp">
+                      <i className="in" style={{ height: `${(p.income / maxBar) * 100}%` }} />
+                      <i className="out" style={{ height: `${(p.expenses / maxBar) * 100}%` }} />
                     </div>
-                    <span>{new Date(`${p.key}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })}</span>
-                    <small className={net < 0 ? "neg" : ""}>{net < 0 ? "−" : ""}{Math.round(Math.abs(net) / 100000)}k</small>
+                    {new Date(`${p.key}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })}
+                    <strong className={net < 0 ? "neg" : ""}>{net < 0 ? "−" : ""}{Math.round(Math.abs(net) / 100000)}k</strong>
                   </div>
                 );
               })}
             </div>
-            <p className="muted" style={{ margin: "10px 0 0", fontSize: 13 }}>Number under each month = net profit in thousands of rupees. This month is the month so far.</p>
+            <p className="muted" style={{ margin: "10px 0 0" }}>The figure under each month is the profit in thousands of rupees. This month is the month so far.</p>
           </section>
         ) : (
-          <section className="card glass">
-            <h2>Welcome</h2>
-            <p className="muted" style={{ margin: 0 }}>Use the menu on the left for the parts of the Admin panel your role can open.</p>
+          <section className="blk">
+            <h2>Your work</h2>
+            <p className="muted">Use the menu on the left for the parts of the Admin panel your role can open.</p>
           </section>
         )}
 
-        <div className="col">
+        <div className="stackcol">
           {systems.length > 0 && (
-            <section className="card glass">
+            <section className="blk">
               <h2>Systems</h2>
               {systems.includes("pos") && (
                 <a className="sysl" href={systemHome("pos")}>
-                  <span className="ic" style={{ background: "#7b3f8c" }}><Icon name="shirt" size={22} /></span>
-                  <span><b>Costume POS</b><small>Stock, punch in &amp; out, customers</small></span>
+                  <span className="ic"><Icon name="shirt" size={22} /></span>
+                  <span><b>Costume POS</b><small>Stock, punch in and out, customers</small></span>
                   <Icon name="open" size={18} />
                 </a>
               )}
               {systems.includes("classes") && (
                 <a className="sysl" href={systemHome("classes")}>
-                  <span className="ic" style={{ background: "#2f6fd6" }}><Icon name="cap" size={22} /></span>
+                  <span className="ic"><Icon name="cap" size={22} /></span>
                   <span><b>Class dashboard</b><small>Classes, attendance, fees</small></span>
                   <Icon name="open" size={18} />
                 </a>
@@ -171,18 +183,18 @@ export default async function AdminHome() {
             </section>
           )}
           {seesMoney && (
-            <section className="card glass">
-              <div className="ch"><h2>Latest money in &amp; out</h2>{has("admin.reports") && <a href={systemLink("admin", "/reports")}>Reports</a>}</div>
+            <section className="blk">
+              <div className="ch"><h2>Latest money in and out</h2>{has("admin.reports") && <a href={systemLink("admin", "/reports")}>Reports</a>}</div>
               {money.length === 0 ? (
-                <p className="muted" style={{ margin: 0 }}>Nothing yet.</p>
+                <p className="muted">Nothing yet.</p>
               ) : (
                 money.map((x, i) => (
-                  <div key={i} className="lrow">
+                  <div key={i} className="orow plain">
                     <div>
                       <b>{x.title}</b>
-                      <small>{short(x.d)} · {x.b ?? "No branch"}{x.detail ? ` · ${x.detail}` : ""}</small>
+                      <small>{short(x.d)}, {x.b ?? "no branch"}{x.detail ? `, ${x.detail}` : ""}</small>
                     </div>
-                    <b className={`num ${x.in ? "pos" : "neg"}`}>{x.in ? "+ " : "− "}{lkr(x.c)}</b>
+                    <b className={`num ${x.in ? "pos" : "neg"}`}>{x.in ? "+" : "−"} {lkr(x.c)}</b>
                   </div>
                 ))
               )}
@@ -192,7 +204,7 @@ export default async function AdminHome() {
       </div>
 
       {health && (
-        <section className="card glass" style={{ marginTop: 18 }}>
+        <section className="card glass" style={{ marginTop: 28 }}>
           <h2>System health {health.ok ? <span className="badge ok">All good</span> : <span className="badge late">Needs attention</span>}</h2>
           <table className="tbl">
             <tbody>
@@ -207,7 +219,7 @@ export default async function AdminHome() {
           </table>
         </section>
       )}
-      <section className="card glass" style={{ marginTop: health ? 0 : 18 }}>
+      <section className="card glass" style={{ marginTop: health ? 0 : 28 }}>
         <h2>Latest activity</h2>
         {recent.length === 0 ? (
           <p className="muted" style={{ margin: 0 }}>Nothing yet.</p>

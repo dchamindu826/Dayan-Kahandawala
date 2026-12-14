@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import "@fontsource-variable/archivo/wdth.css";
 import "./globals.css";
 import { THEME_BOOT } from "@/components/ThemeSwitch";
 
@@ -10,8 +11,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#7b3f8c" },
-    { media: "(prefers-color-scheme: dark)", color: "#0e0a14" },
+    { media: "(prefers-color-scheme: light)", color: "#9b2a86" },
+    { media: "(prefers-color-scheme: dark)", color: "#17111a" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -24,12 +25,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
       </head>
       <body>
-        <div className="bg-blobs" aria-hidden>
-          <i />
-          <i />
-          <i />
-          <i />
-        </div>
         {children}
       </body>
     </html>

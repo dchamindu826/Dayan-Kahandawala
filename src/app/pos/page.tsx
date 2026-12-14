@@ -9,7 +9,6 @@ export default async function PosHome() {
   const has = (p: string) => user.permissions.includes(p);
   return (
     <Overview
-      name={user.name}
       can={{ out: has("pos.punch_out"), in: has("pos.punch_in"), stock: has("pos.stock"), customers: has("pos.customers") }}
       links={{
         punch: systemLink("pos", "/punch"),

@@ -56,7 +56,7 @@ with sync_playwright() as p:
     with pg.expect_download() as dl: pg.goto(B+"/admin/reports?period=week"); pg.click("text=Download CSV")
     csv=open(dl.value.path(),encoding="utf-8-sig").read()
     ok(csv.count("\n")==6 and "Entered twice" not in csv and '"-30000.00"' not in csv and "'-30000.00" in csv,"CSV 5 rows, voided excluded, formula-safe")
-    pg.goto(B+"/admin"); ok("Net profit" in pg.inner_text(".content") and "Income vs expenses" in pg.inner_text(".content"),"overview money stats and 6-month chart")
+    pg.goto(B+"/admin"); ok("net profit" in pg.inner_text(".content") and "Six months of income and expenses" in pg.inner_text(".content"),"overview money numbers and 6-month chart")
     pg.screenshot(path="/tmp/overview.png")
     # restricted accountant for Colombo branch
     pg.goto(B+"/admin/users"); pg.click("text=+ Add user"); pg.fill(".sheet input[name=name]","Saman Accountant"); pg.fill(".sheet input[name=phone]","0761112222")

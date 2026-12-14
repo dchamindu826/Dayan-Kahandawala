@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, inArray, lt } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { DEFAULT_SETTINGS, fillTemplate, type ClassSettings, type SmsKind } from "./rules";
 

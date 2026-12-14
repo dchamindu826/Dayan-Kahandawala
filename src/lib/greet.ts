@@ -6,3 +6,6 @@ export function greeting(now = new Date()) {
 
 export const longDate = (now = new Date()) =>
   now.toLocaleDateString("en-GB", { timeZone: "Asia/Colombo", weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+export const weekday = (now = new Date()) => now.toLocaleDateString("en-GB", { timeZone: "Asia/Colombo", weekday: "long" });
+export const dayMonthYear = (now = new Date()) => now.toLocaleDateString("en-GB", { timeZone: "Asia/Colombo", day: "numeric", month: "long", year: "numeric" });

@@ -17,10 +17,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <div className="login-dancer">
           <KandyanDancer />
         </div>
-        <p className="login-tag">Costume Rental · Dance Academy</p>
+        <p className="login-tag">Costume rental and dance classes</p>
       </section>
 
-      <section className="login-card glass">
+      <section className="login-card">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/logo.png" alt="Dayan Kahandawala" className="login-logo" />
         <h1>Welcome back</h1>
