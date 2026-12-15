@@ -13,7 +13,7 @@ import "./app-shell.css";
 type Perm = string | string[];
 export type NavLeaf = { href: string; label: string; permission?: Perm };
 /** A numbered sidebar section. With subs it opens to show its pages, like the demos. */
-export type NavEntry = NavLeaf & { subs?: NavLeaf[] };
+export type NavEntry = NavLeaf & { icon?: IconName; subs?: NavLeaf[] };
 
 const TAGLINE: Record<SystemKey, string> = {
   admin: "Admin panel · POS + Classes",
@@ -47,9 +47,9 @@ export default function AppShell({
       // A section shows the pages this role may open; with none it is left out, with one it is a plain link
       const subs = e.subs.filter((s) => may(user, s.permission)).map(link);
       if (!subs.length) continue;
-      entries.push({ href: subs[0].href, label: e.label, n: entries.length + 1, subs: subs.length > 1 ? subs : undefined });
+      entries.push({ href: subs[0].href, label: e.label, icon: e.icon, n: entries.length + 1, subs: subs.length > 1 ? subs : undefined });
     } else if (may(user, e.permission)) {
-      entries.push({ ...link(e), n: entries.length + 1 });
+      entries.push({ ...link(e), icon: e.icon, n: entries.length + 1 });
     }
   }
   const others = user.systems.filter((s) => s !== system);

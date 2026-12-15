@@ -15,6 +15,7 @@ export default async function PosHome() {
         onRent: systemLink("pos", "/on-rent"),
         stock: systemLink("pos", "/stock"),
         stockIn: systemLink("pos", "/stock/in"),
+        items: systemLink("pos", "/stock/items"),
         customers: systemLink("pos", "/customers"),
         set: systemLink("pos", "/stock/sets/"),
       }}

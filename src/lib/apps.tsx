@@ -7,22 +7,22 @@ export const APP_NAV: Record<SystemKey, NavEntry[]> = {
   admin: [
     {
       href: "/users",
-      label: "Users & Roles",
+      label: "Users & Roles", icon: "key",
       subs: [
         { href: "/users", label: "Users", permission: "admin.users" },
         { href: "/roles", label: "Roles & permissions", permission: "admin.users" },
       ],
     },
-    { href: "/branches", label: "Branches", permission: "admin.branches" },
-    { href: "/income", label: "Income", permission: "admin.income" },
-    { href: "/expenses", label: "Expenses", permission: "admin.expenses" },
-    { href: "/reports", label: "Reports", permission: "admin.reports" },
-    { href: "/audit", label: "Audit trail", permission: "admin.audit" },
+    { href: "/branches", label: "Branches", icon: "building", permission: "admin.branches" },
+    { href: "/income", label: "Income", icon: "up", permission: "admin.income" },
+    { href: "/expenses", label: "Expenses", icon: "down", permission: "admin.expenses" },
+    { href: "/reports", label: "Reports", permission: "admin.reports", icon: "chart" },
+    { href: "/audit", label: "Audit trail", permission: "admin.audit", icon: "receipt" },
   ],
   pos: [
     {
       href: "/stock",
-      label: "Stock manage hub",
+      label: "Stock manage hub", icon: "box",
       subs: [
         { href: "/stock", label: "Costumes & jewellery", permission: "pos.stock" },
         { href: "/stock/in", label: "Stock in", permission: "pos.stock" },
@@ -31,21 +31,21 @@ export const APP_NAV: Record<SystemKey, NavEntry[]> = {
     },
     {
       href: "/punch",
-      label: "Punch in & Out",
+      label: "Punch in & Out", icon: "swap",
       subs: [
         { href: "/punch", label: "Punch out (issue)", permission: "pos.punch_out" },
         { href: "/punch?tab=in", label: "Punch in (return)", permission: "pos.punch_in" },
       ],
     },
-    { href: "/on-rent", label: "On rent", permission: "pos.on_rent" },
-    { href: "/customers", label: "Customers", permission: "pos.customers" },
-    { href: "/loyalty", label: "Loyalty", permission: "pos.loyalty" },
-    { href: "/audit", label: "Audit trail", permission: "pos.audit" },
+    { href: "/on-rent", label: "On rent", icon: "clock", permission: "pos.on_rent" },
+    { href: "/customers", label: "Customers", icon: "users", permission: "pos.customers" },
+    { href: "/loyalty", label: "Loyalty", icon: "star", permission: "pos.loyalty" },
+    { href: "/audit", label: "Audit trail", permission: "pos.audit", icon: "receipt" },
   ],
   classes: [
     {
       href: "/timetable",
-      label: "Classes & Time Table",
+      label: "Classes & Time Table", icon: "calendar",
       subs: [
         { href: "/timetable", label: "Time table", permission: "classes.classes" },
         { href: "/cards", label: "Class cards", permission: "classes.people" },
@@ -53,7 +53,7 @@ export const APP_NAV: Record<SystemKey, NavEntry[]> = {
     },
     {
       href: "/people",
-      label: "Students & Teachers",
+      label: "Students & Teachers", icon: "cap",
       subs: [
         { href: "/people", label: "Students", permission: "classes.people" },
         { href: "/people?tab=teachers", label: "Teachers", permission: "classes.people" },
@@ -61,16 +61,16 @@ export const APP_NAV: Record<SystemKey, NavEntry[]> = {
     },
     {
       href: "/attendance",
-      label: "Attendance",
+      label: "Attendance", icon: "check",
       subs: [
         { href: "/attendance", label: "Class wise", permission: "classes.attendance" },
         { href: "/attendance?tab=student", label: "Student wise", permission: "classes.attendance" },
       ],
     },
-    { href: "/reports", label: "Reports", permission: "classes.reports" },
-    { href: "/salaries", label: "Salaries", permission: "classes.salaries" },
-    { href: "/portal", label: "Student Portal", permission: "classes.portal" },
-    { href: "/settings", label: "Branches & SMS", permission: "classes.settings" },
+    { href: "/reports", label: "Reports", permission: "classes.reports", icon: "chart" },
+    { href: "/salaries", label: "Salaries", icon: "cash", permission: "classes.salaries" },
+    { href: "/portal", label: "Student Portal", icon: "qr", permission: "classes.portal" },
+    { href: "/settings", label: "Branches & SMS", icon: "gear", permission: "classes.settings" },
   ],
 };
 

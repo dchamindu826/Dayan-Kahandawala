@@ -79,7 +79,7 @@ with sync_playwright() as p:
     ok(sql("select count(*) from fee_payments where sync_issue is not null")=="1","double payment flagged")
     ok("already paid" in a.inner_text(".content"),"device A shows double-payment warning")
     # live: B sees A's attendance
-    b.goto(B+"/classes"); ready(b); ok("2 students marked present" in b.inner_text(".band"),"overview: 2 present today")
+    b.goto(B+"/classes"); ready(b); ok("2 students marked present" in b.inner_text(".bento"),"overview: 2 present today")
     b.screenshot(path="/tmp/clsover.png")
     # attendance page + absent sms for other class
     a.goto(B+"/classes/attendance"); ok("Present" in a.inner_text(".content") and "2" in a.inner_text(".tiles"),"class-wise sheet")

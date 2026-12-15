@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import Icon, { type IconName } from "./Icons";
 
 export type SideLeaf = { href: string; label: string };
-export type SideEntry = SideLeaf & { n: number; subs?: SideLeaf[] };
+export type SideEntry = SideLeaf & { n: number; icon?: IconName; subs?: SideLeaf[] };
 
 /** How well a link matches the current address: -1 = not at all, higher = more specific. */
 function score(href: string, path: string, sp: URLSearchParams, root: string): number {
@@ -43,8 +44,8 @@ export default function SideNav({ root, overview, entries }: { root: string; ove
   return (
     <nav className="snav" aria-label="Main">
       <Link href={overview.href} className={`ovbtn${onOverview ? " on" : ""}`} aria-current={onOverview ? "page" : undefined}>
-        <i>★</i>
-        {overview.label}
+        <i><Icon name="grid" size={18} /></i>
+        <span>{overview.label}</span>
       </Link>
       {entries.map((e) => {
         const cur = isCur(e);
@@ -53,7 +54,7 @@ export default function SideNav({ root, overview, entries }: { root: string; ove
           return (
             <div key={e.href} className={`sec solo${cur ? " cur" : ""}`}>
               <Link href={e.href} className="sh" aria-current={cur ? "page" : undefined}>
-                <i>{e.n}</i>
+                <i><Icon name={e.icon ?? "star"} size={18} /></i>
                 <span>{e.label}</span>
               </Link>
             </div>
@@ -64,7 +65,7 @@ export default function SideNav({ root, overview, entries }: { root: string; ove
         return (
           <div key={e.href} className={`sec${isOpen ? " open" : ""}${cur ? " cur" : ""}`}>
             <button type="button" className="sh" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : e.href)}>
-              <i>{e.n}</i>
+              <i><Icon name={e.icon ?? "star"} size={18} /></i>
               <span>{e.label}</span>
               <b className="chev" aria-hidden>›</b>
             </button>

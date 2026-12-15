@@ -1,7 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lte, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { Band, Minis } from "@/components/Blocks";
 import Icon from "@/components/Icons";
 import { systemHome, systemLink } from "@/lib/urls";
 import { branchScope, incomeBySource, series, totals } from "@/lib/ledger";
@@ -85,42 +84,25 @@ export default async function AdminHome() {
   const systems = user.systems.filter((s) => s !== "admin");
 
   const monthWord = new Date(`${mFrom}T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
+  const acts = (
+    <>
+      {has("admin.income") && <AddIncomeSheet branches={opts} today={today} />}
+      {has("admin.expenses") && <AddExpenseSheet branches={opts} today={today} categories={[...EXPENSE_CATEGORIES]} />}
+      {has("admin.users") && <UserSheet roles={roles.filter((r) => user.isSuperAdmin || !r.isSuperAdmin).map((r) => ({ id: r.id, name: r.name }))} branches={branches} />}
+    </>
+  );
   return (
     <>
-      <Band
-        title={seesMoney ? `${monthWord} so far` : `Admin, ${weekday()}`}
-        sub={`Up to ${dayMonthYear()}, ${scope ? myBranches.map((b) => b.name).join(" and ") || "your branches" : "all branches"}. ${users.active} active users, ${branches.length} branch${branches.length === 1 ? "" : "es"}.`}
-        actions={
-          <>
-            {has("admin.income") && <AddIncomeSheet branches={opts} today={today} />}
-            {has("admin.expenses") && <AddExpenseSheet branches={opts} today={today} categories={[...EXPENSE_CATEGORIES]} />}
-            {has("admin.users") && <UserSheet roles={roles.filter((r) => user.isSuperAdmin || !r.isSuperAdmin).map((r) => ({ id: r.id, name: r.name }))} branches={branches} />}
-          </>
-        }
-        nums={
-          m && prev
-            ? [
-                { value: lkr(m.income), label: "income", hint: growth === null ? `${m.incomeCount} entries` : `${growth >= 0 ? "+" : ""}${growth}% on ${short(pFrom)} to ${short(pTo)}` },
-                { value: lkr(m.expenses), label: "expenses", hint: `${short(pFrom)} to ${short(pTo)}: ${lkr(prev.expenses)}` },
-                { value: lkr(m.net), label: "net profit", hint: m.income ? `${Math.round((m.net / m.income) * 100)}% of income` : "No income yet", sun: m.net < 0 },
-              ]
-            : [
-                { value: users.active, label: "active users" },
-                { value: branches.length, label: branches.length === 1 ? "branch" : "branches" },
-              ]
-        }
-      />
-
-      {m && (
-        <Minis
-          items={[
-            { value: lkr(posIncome), label: "from costume rent" },
-            { value: lkr(src("class_fee")), label: "from class fees" },
-            { value: lkr(m.income - posIncome - src("class_fee")), label: "other income" },
-            { value: m.incomeCount, label: "income entries" },
-          ]}
-        />
-      )}
+      <header className="bhead">
+        <div>
+          <h1>{seesMoney ? `${monthWord} so far` : `Admin, ${weekday()}`}</h1>
+          <p>Up to {dayMonthYear()}, {scope ? myBranches.map((b) => b.name).join(" and ") || "your branches" : "all branches"}</p>
+        </div>
+        <div className="pills">
+          <span className="pill"><b>{users.active}</b> active users</span>
+          <span className="pill"><b>{branches.length}</b> branch{branches.length === 1 ? "" : "es"}</span>
+        </div>
+      </header>
 
       {branches.length === 0 && (
         <div className="card glass">
@@ -131,14 +113,47 @@ export default async function AdminHome() {
         </div>
       )}
 
-      <div className="ovg wide">
-        {six ? (
-          <section className="blk">
+      <div className="bento">
+        {m && prev && (
+          <>
+            <section className="bt sun r-bl" style={{ justifyContent: "space-between" }}>
+              <b style={{ fontSize: 15 }}>Income</b>
+              <span className="big">{lkr(m.income)}</span>
+              <small>{growth === null ? `${m.incomeCount} entries` : `${growth >= 0 ? "+" : ""}${growth}% on ${short(pFrom)} to ${short(pTo)}`}</small>
+            </section>
+            <section className="bt dark" style={{ justifyContent: "space-between" }}>
+              <b style={{ fontSize: 15 }}>Expenses</b>
+              <span className="big">{lkr(m.expenses)}</span>
+              <small>{short(pFrom)} to {short(pTo)}: {lkr(prev.expenses)}</small>
+            </section>
+            <section className="bt mag r-tl" style={{ justifyContent: "flex-end", gap: 4 }}>
+              <small>Net profit</small>
+              <span className="big">{lkr(m.net)}</span>
+              <small>{m.income ? `${Math.round((m.net / m.income) * 100)}% of income` : "No income yet"}</small>
+            </section>
+            <section className="bt soft">
+              <h2>Where it came from</h2>
+              {[
+                ["Costume rent", posIncome],
+                ["Class fees", src("class_fee")],
+                ["Other", m.income - posIncome - src("class_fee")],
+              ].map(([label, c]) => (
+                <div key={label as string} className="partbar">
+                  <div><b>{label}</b><span>{lkr(c as number)}</span></div>
+                  <div className="track"><i style={{ width: `${m.income ? ((c as number) / m.income) * 100 : 0}%` }} /></div>
+                </div>
+              ))}
+            </section>
+          </>
+        )}
+
+        {six && (
+          <section className="bt line c3 r2" style={{ gridColumn: "span 3" }}>
             <div className="ch">
               <h2>Six months of income and expenses</h2>
               <span className="legend2"><i style={{ background: "var(--mag)" }} />Income<i style={{ background: "var(--sun)" }} />Expenses</span>
             </div>
-            <div className="wk" style={{ ["--n" as string]: points.length, height: 240 }}>
+            <div className="wk" style={{ ["--n" as string]: points.length }}>
               {points.map((p) => {
                 const net = p.income - p.expenses;
                 return (
@@ -153,42 +168,45 @@ export default async function AdminHome() {
                 );
               })}
             </div>
-            <p className="muted" style={{ margin: "10px 0 0" }}>The figure under each month is the profit in thousands of rupees. This month is the month so far.</p>
-          </section>
-        ) : (
-          <section className="blk">
-            <h2>Your work</h2>
-            <p className="muted">Use the menu on the left for the parts of the Admin panel your role can open.</p>
+            <small className="muted">The figure under each month is the profit in thousands of rupees. This month is the month so far.</small>
           </section>
         )}
 
-        <div className="stackcol">
-          {systems.length > 0 && (
-            <section className="blk">
-              <h2>Systems</h2>
-              {systems.includes("pos") && (
-                <a className="sysl" href={systemHome("pos")}>
-                  <span className="ic"><Icon name="shirt" size={22} /></span>
-                  <span><b>Costume POS</b><small>Stock, punch in and out, customers</small></span>
-                  <Icon name="open" size={18} />
-                </a>
-              )}
-              {systems.includes("classes") && (
-                <a className="sysl" href={systemHome("classes")}>
-                  <span className="ic"><Icon name="cap" size={22} /></span>
-                  <span><b>Class dashboard</b><small>Classes, attendance, fees</small></span>
-                  <Icon name="open" size={18} />
-                </a>
-              )}
-            </section>
-          )}
-          {seesMoney && (
-            <section className="blk">
-              <div className="ch"><h2>Latest money in and out</h2>{has("admin.reports") && <a href={systemLink("admin", "/reports")}>Reports</a>}</div>
-              {money.length === 0 ? (
-                <p className="muted">Nothing yet.</p>
-              ) : (
-                money.map((x, i) => (
+        {systems.length > 0 && (
+          <section className="bt soft">
+            <h2>Systems</h2>
+            {systems.includes("pos") && (
+              <a className="sysl" href={systemHome("pos")} style={{ background: "var(--card)" }}>
+                <span className="ic" style={{ borderRadius: "50%" }}><Icon name="shirt" size={22} /></span>
+                <span><b>Costume POS</b><small>Stock, punch in and out</small></span>
+                <Icon name="open" size={18} />
+              </a>
+            )}
+            {systems.includes("classes") && (
+              <a className="sysl" href={systemHome("classes")} style={{ background: "var(--card)" }}>
+                <span className="ic" style={{ borderRadius: "50%" }}><Icon name="cap" size={22} /></span>
+                <span><b>Class dashboard</b><small>Classes and fees</small></span>
+                <Icon name="open" size={18} />
+              </a>
+            )}
+          </section>
+        )}
+
+        {(has("admin.income") || has("admin.expenses") || has("admin.users")) && (
+          <section className="bt mag hero-acts-tile">
+            <h2>Add</h2>
+            <div style={{ display: "grid", gap: 8 }}>{acts}</div>
+          </section>
+        )}
+
+        {seesMoney && (
+          <section className="bt line c2" style={{ gridColumn: "span 4" }}>
+            <div className="ch"><h2>Latest money in and out</h2>{has("admin.reports") && <a href={systemLink("admin", "/reports")}>Reports</a>}</div>
+            {money.length === 0 ? (
+              <p className="muted">Nothing yet.</p>
+            ) : (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", columnGap: 28 }}>
+                {money.map((x, i) => (
                   <div key={i} className="orow plain">
                     <div>
                       <b>{x.title}</b>
@@ -196,11 +214,11 @@ export default async function AdminHome() {
                     </div>
                     <b className={`num ${x.in ? "pos" : "neg"}`}>{x.in ? "+" : "−"} {lkr(x.c)}</b>
                   </div>
-                ))
-              )}
-            </section>
-          )}
-        </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
       </div>
 
       {health && (

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { classState, monthName, nowLK, t12 } from "@/lib/classes/rules";
 import { useClasses } from "@/lib/classes/client/useClasses";
-import { Band, Minis } from "../Blocks";
+import Icon from "../Icons";
 import { dayMonthYear, weekday } from "@/lib/greet";
 
 const lkr = (c: number) => `Rs. ${(c / 100).toLocaleString("en-LK", { maximumFractionDigits: 0 })}`;
@@ -41,32 +41,27 @@ export default function ClassOverview({ links, can }: { links: Links; can: Can }
   const time = new Date().toLocaleTimeString("en-US", { timeZone: "Asia/Colombo", hour: "numeric", minute: "2-digit" });
 
   const pct = expected ? Math.round((came / expected) * 100) : null;
+  const dueCents = due.reduce((a, x) => a + x.c.feeCents, 0);
   return (
     <>
-      <Band
-        title={`Classes, ${weekday()}`}
-        sub={`${dayMonthYear()}, ${time}${branchName ? `, ${branchName}` : ""}. ${onNow ? `On now: ${onNow.name} until ${t12(onNow.endTime)}.` : next ? `Next: ${next.name} at ${t12(next.startTime)}.` : today.length ? "No more classes today." : "No classes today."}`}
-        actions={
-          <>
-            {can.portal && <Link className="btn sun" href={links.portal}>Student portal</Link>}
-            {can.people && <Link className="btn" href={links.people}>Register student</Link>}
-            {can.classes && <Link className="btn ghost" href={links.timetable}>Add class</Link>}
-          </>
-        }
-        nums={[
-          { value: today.length, label: "classes today", hint: `${done} done, ${today.length - done} to go` },
-          { value: came, label: "students in today", hint: pct === null ? `${came} students marked present` : `${pct}% of expected, ${came} students marked present` },
-          { value: lkr(monthPays.reduce((a, p) => a + p.amountCents, 0)), label: `fees for ${monthName(now.month)}` },
-          { value: lkr(due.reduce((a, x) => a + x.c.feeCents, 0)), label: "fees still due", hint: `${due.length} class fees`, sun: due.length > 0 },
-        ]}
-      />
-      <Minis items={[{ value: students.length, label: "students" }, { value: teachers, label: "teachers" }, { value: classes.length, label: "classes a week" }]} />
+      <header className="bhead">
+        <div>
+          <h1>Classes, {weekday()}</h1>
+          <p>{dayMonthYear()}, {time}{branchName ? `, ${branchName}` : ""}</p>
+        </div>
+        <div className="pills">
+          <span className="pill"><b>{students.length}</b> students</span>
+          <span className="pill"><b>{teachers}</b> teachers</span>
+          <span className="pill"><b>{classes.length}</b> classes a week</span>
+        </div>
+      </header>
 
-      <div className="ovg wide">
-        <section className="blk">
+      <div className="bento">
+        <section className="bt line c2 r2">
           <div className="ch"><h2>Today&apos;s classes</h2>{can.classes && <Link href={links.timetable}>Time table</Link>}</div>
+          <small className="muted">{onNow ? `On now: ${onNow.name} until ${t12(onNow.endTime)}.` : next ? `Next: ${next.name} at ${t12(next.startTime)}.` : today.length ? "No more classes today." : "No classes today."}</small>
           {today.length === 0 ? (
-            <p className="muted">No classes today.</p>
+            <p className="muted">Nothing on the time table for {weekday()}.</p>
           ) : (
             today.map((c, i) => {
               const st = states[i];
@@ -83,7 +78,7 @@ export default function ClassOverview({ links, can }: { links: Links; can: Can }
                       </div>
                       {st === "now" ? <span className="badge today">On now</span> : st === "later" ? <span className="badge pending">Later</span> : <span className="badge">Done</span>}
                     </div>
-                    <div className="prog"><i style={{ width: `${n ? (p / n) * 100 : 0}%` }} /></div>
+                    <div className="track" style={{ margin: "10px 0 6px" }}><i style={{ width: `${n ? (p / n) * 100 : 0}%` }} /></div>
                     <small className="muted">{p} of {n} students in</small>
                   </div>
                 </div>
@@ -92,14 +87,51 @@ export default function ClassOverview({ links, can }: { links: Links; can: Can }
           )}
         </section>
 
-        <section className="blk">
+        <section className="bt dark" style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+          <span className={`donut${due.length ? "" : " ok"}`} style={{ fontSize: due.length > 99 ? 36 : 48 }}>{due.length}</span>
+          <span style={{ display: "grid", gap: 4 }}>
+            <b style={{ fontSize: 22, fontWeight: 800, fontStretch: "85%" }}>fees still due</b>
+            <small>{lkr(dueCents)} for {monthName(now.month)}</small>
+          </span>
+        </section>
+
+        <section className="bt sun r-bl" style={{ justifyContent: "space-between" }}>
+          <b style={{ fontSize: 15 }}>Fees for {monthName(now.month)}</b>
+          <span className="big">{lkr(monthPays.reduce((a, p) => a + p.amountCents, 0))}</span>
+          <small>{monthPays.length} receipts so far</small>
+        </section>
+
+        <section className="bt soft" style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+          <span className="donut ok" style={{ borderColor: "var(--mag)", color: "var(--ink)" }}>{came}</span>
+          <span style={{ display: "grid", gap: 4 }}>
+            <b style={{ fontSize: 22, fontWeight: 800, fontStretch: "85%" }}>students in today</b>
+            <small className="muted">{pct === null ? `${came} students marked present` : `${pct}% of expected, ${came} students marked present`}</small>
+          </span>
+        </section>
+
+        <section className="bt dark r-tl" style={{ justifyContent: "flex-end", gap: 4 }}>
+          <small>Classes today</small>
+          <span className="big">{today.length}</span>
+          <small>{done} done, {today.length - done} to go</small>
+        </section>
+
+        <section className="bt mag c2">
+          <div className="acts4">
+            {can.portal && <Link className="act" href={links.portal}><span><Icon name="qr" size={32} /></span>Student portal</Link>}
+            {can.people && <Link className="act" href={links.people}><span><Icon name="plus" size={32} /></span>Register student</Link>}
+            {can.classes && <Link className="act" href={links.timetable}><span><Icon name="calendar" size={32} /></span>Add class</Link>}
+            <Link className="act" href={links.attendance}><span><Icon name="check" size={32} /></span>Attendance</Link>
+          </div>
+        </section>
+
+        <section className="bt line c2">
           <div className="ch"><h2>Fees due for {monthName(now.month)}</h2></div>
           {due.length === 0 ? (
             <p className="muted">Every class fee for {monthName(now.month)} is paid.</p>
           ) : (
-            due.slice(0, 8).map((x) => (
-              <div key={`${x.s!.id}-${x.c.id}`} className="orow">
-                <span className="av">{initials(x.s!.name)}</span>
+            due.slice(0, 4).map((x) => (
+              <div key={`${x.s!.id}-${x.c.id}`} className="orow" style={{ padding: "6px 0" }}>
+                <span className="av" style={{ borderRadius: "50%" }}>{initials(x.s!.name)}</span>
                 <div>
                   {can.people ? <Link href={`${links.student}${x.s!.id}`}>{x.s!.name}</Link> : <b>{x.s!.name}</b>}
                   <small>{x.c.name}</small>
@@ -108,7 +140,7 @@ export default function ClassOverview({ links, can }: { links: Links; can: Can }
               </div>
             ))
           )}
-          {due.length > 8 && <p className="muted" style={{ margin: "10px 0 0" }}>{due.length - 8} more in Reports.</p>}
+          {due.length > 4 && <small className="muted">{due.length - 4} more in Reports.</small>}
         </section>
       </div>
     </>

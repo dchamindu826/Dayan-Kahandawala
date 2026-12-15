@@ -27,7 +27,7 @@
   --mag: #9b2a86;
   --mag-2: #7a1f69;
   --sun: #f6b21b;
-  --radius: 12px;
+  --radius: 22px;
   --font: "Archivo Variable", "Archivo", "Segoe UI", Roboto, Arial, sans-serif;
 }
 :root[data-theme="dark"] {
@@ -103,7 +103,7 @@ h1, h2, h3 { font-family: var(--font); }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  height: 46px; padding: 0 20px; border-radius: 10px; border: 0; cursor: pointer;
+  height: 46px; padding: 0 20px; border-radius: 999px; border: 0; cursor: pointer;
   font: 700 15px/1 var(--font); color: #fff; background: var(--mag);
   text-decoration: none; transition: background .12s, transform .12s;
 }
@@ -114,13 +114,13 @@ h1, h2, h3 { font-family: var(--font); }
 .btn.ghost:hover { background: var(--hover); }
 .btn.sun { background: var(--sun); color: #1f1424; }
 .btn.sun:hover { background: #e7a20c; }
-.btn.sm { height: 36px; padding: 0 14px; font-size: 13.5px; border-radius: 8px; }
+.btn.sm { height: 36px; padding: 0 14px; font-size: 13.5px; }
 .btn.danger { background: var(--bad); }
 
 .field { display: grid; gap: 6px; }
 .field > span { font-size: 13px; font-weight: 600; color: var(--muted); }
 .input {
-  height: 46px; width: 100%; padding: 0 14px; border-radius: 10px;
+  height: 46px; width: 100%; padding: 0 16px; border-radius: 14px;
   border: 1.5px solid var(--line); background: var(--field);
   font: 500 16px var(--font); color: var(--ink); outline: none;
   transition: border-color .15s, box-shadow .15s;
