@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
+import { keepValues } from "@/lib/keep-form";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Sheet from "@/components/Sheet";
 import { SMS_FIELDS, type ClassSettings } from "@/lib/classes/rules";
@@ -70,7 +71,7 @@ function PayForm({ teacherId, branchId, month, shareCents, close }: { teacherId:
     if (s?.ok) close();
   }, [s, close]);
   return (
-    <form action={run} noValidate>
+    <form onSubmit={keepValues(run)} noValidate>
       <input type="hidden" name="teacherId" value={teacherId} />
       <input type="hidden" name="branchId" value={branchId} />
       <input type="hidden" name="month" value={month} />
@@ -103,7 +104,7 @@ export function SettingsForm({ settings }: { settings: ClassSettings }) {
     ["absent", "Did not attend", "Sent from the attendance sheet, or after each class if switched on"],
   ];
   return (
-    <form action={run} onChange={() => setDirty(true)} noValidate>
+    <form onSubmit={keepValues(run)} onChange={() => setDirty(true)} noValidate>
       {rows.map(([k, title, hint]) => (
         <div key={k} style={{ marginBottom: 16 }}>
           <label className="check" style={{ width: "fit-content", marginBottom: 6 }}><input type="checkbox" name={`send_${k}`} defaultChecked={settings.send[k]} /> <b>{title}</b> <span className="meta">— {hint}</span></label>

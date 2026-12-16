@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect } from "react";
+import { keepValues } from "@/lib/keep-form";
 import { useRouter } from "next/navigation";
 import Sheet from "@/components/Sheet";
 import { DAYS } from "@/lib/classes/rules";
@@ -40,7 +41,7 @@ function ClassForm({ c, branches, teachers, defaultCut, branchId, close }: { c?:
   useClose(s, close);
   if (!branches.length) return <p style={{ color: "var(--muted)" }}>Add a branch with “Classes here” ticked in the Admin panel first.</p>;
   return (
-    <form action={action} noValidate>
+    <form onSubmit={keepValues(action)} noValidate>
       <input type="hidden" name="id" value={c?.id ?? ""} />
       <div className="form-grid">
         <label className="field full"><span>Class name</span><input className="input" name="name" defaultValue={c?.name} placeholder="Kandyan dance — beginners" autoFocus /></label>
@@ -88,7 +89,7 @@ function TeacherForm({ t, users, close }: { t?: TeacherT; users: Opt[]; close: (
   const [s, action, pending] = useActionState<CResult, FormData>(saveTeacher, undefined);
   useClose(s, close);
   return (
-    <form action={action} noValidate>
+    <form onSubmit={keepValues(action)} noValidate>
       <input type="hidden" name="id" value={t?.id ?? ""} />
       <div className="form-grid">
         <label className="field"><span>Name</span><input className="input" name="name" defaultValue={t?.name} autoFocus /></label>
@@ -123,7 +124,7 @@ function StudentForm({ st, branches, classes, close, openBase }: { st?: StudentT
   const router = useRouter();
   useClose(s, close, (id) => !st && openBase && id && router.push(`${openBase}${id}`));
   return (
-    <form action={action} noValidate>
+    <form onSubmit={keepValues(action)} noValidate>
       <input type="hidden" name="id" value={st?.id ?? ""} />
       <div className="form-grid">
         <label className="field full"><span>Student name</span><input className="input" name="name" defaultValue={st?.name} autoFocus /></label>
@@ -168,7 +169,7 @@ function VoidFeeForm({ id, close }: { id: string; close: () => void }) {
   const [s, action, pending] = useActionState<CResult, FormData>(voidFee, undefined);
   useClose(s, close);
   return (
-    <form action={action} noValidate>
+    <form onSubmit={keepValues(action)} noValidate>
       <input type="hidden" name="id" value={id} />
       <p className="meta" style={{ marginTop: 0 }}>The receipt and its income entry stay in the records, crossed out. The month shows as unpaid again.</p>
       <label className="field"><span>Reason</span><input className="input" name="reason" placeholder="e.g. Paid twice — refunded" autoFocus /></label>

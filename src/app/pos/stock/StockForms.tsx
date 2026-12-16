@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
+import { keepValues } from "@/lib/keep-form";
 import { useRouter } from "next/navigation";
 import Sheet from "@/components/Sheet";
 import { saveCategory, savePart, saveSet, setItemStatus, type StockResult } from "./actions";
@@ -88,7 +89,7 @@ function CategoryForm({ cat, close }: { cat?: Cat; close: () => void }) {
   const [state, action, pending] = useActionState<StockResult, FormData>(saveCategory, undefined);
   useDone(state, close);
   return (
-    <form action={action} noValidate>
+    <form onSubmit={keepValues(action)} noValidate>
       <input type="hidden" name="id" value={cat?.id ?? ""} />
       <div className="form-grid">
         <label className="field"><span>Name</span><input className="input" name="name" defaultValue={cat?.name} placeholder="Kandyan Female Costume" autoFocus /></label>
@@ -122,7 +123,7 @@ function SetForm({ set, categories, categoryId, close, openBase }: { set?: SetT;
   }, [state, close, set, openBase, router]);
   if (!categories.length) return <p style={{ color: "var(--muted)" }}>Add a category first (e.g. Kandyan Female Costume).</p>;
   return (
-    <form action={action} noValidate>
+    <form onSubmit={keepValues(action)} noValidate>
       <input type="hidden" name="id" value={set?.id ?? ""} />
       <div className="form-grid">
         <label className="field"><span>Category</span>
@@ -156,7 +157,7 @@ function PartForm({ part, setId, jewellery, close }: { part?: PartT; setId: stri
   const [state, action, pending] = useActionState<StockResult, FormData>(savePart, undefined);
   useDone(state, close);
   return (
-    <form action={action} noValidate>
+    <form onSubmit={keepValues(action)} noValidate>
       <input type="hidden" name="id" value={part?.id ?? ""} />
       <input type="hidden" name="setId" value={setId ?? ""} />
       <div className="form-grid">
@@ -203,7 +204,7 @@ function ItemStatusForm({ id, opts, close }: { id: string; opts: [string, string
   const [state, action, pending] = useActionState<StockResult, FormData>(setItemStatus, undefined);
   useDone(state, close);
   return (
-    <form action={action} noValidate>
+    <form onSubmit={keepValues(action)} noValidate>
       <input type="hidden" name="id" value={id} />
       <div className="checks" style={{ display: "grid", gap: 8 }}>
         {opts.map(([v, l], i) => (

@@ -5,6 +5,7 @@ const TABS = [
   ["/stock", "Costumes & jewellery"],
   ["/stock/in", "Stock in"],
   ["/stock/items", "All pieces"],
+  ["/stock/products", "Sale products"],
 ] as const;
 
 export default function StockTabs({ on }: { on: (typeof TABS)[number][0] }) {

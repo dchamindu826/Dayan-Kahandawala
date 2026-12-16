@@ -149,7 +149,7 @@ export const branchesRelations = relations(branches, ({ many }) => ({ users: man
 // ---------------------------------------------------------------------------
 
 /** "manual" = typed in the Admin panel. The others are written automatically by POS / Classes. */
-export const INCOME_SOURCES = ["pos_rent", "pos_damage", "pos_other", "class_fee", "manual"] as const;
+export const INCOME_SOURCES = ["pos_rent", "pos_damage", "pos_sale", "pos_order", "pos_other", "class_fee", "manual"] as const;
 export const PAYMENT_METHODS = ["cash", "bank", "card", "online"] as const;
 
 export const incomeEntries = pgTable(
@@ -276,7 +276,7 @@ export const stockBatches = pgTable("stock_batches", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
-export const ITEM_STATUS = ["in_stock", "rented", "damaged", "lost", "retired"] as const;
+export const ITEM_STATUS = ["in_stock", "rented", "damaged", "lost", "retired", "sold"] as const;
 
 /** One physical piece with its own QR code, e.g. KAN-A-HEAD-007. */
 export const costumeItems = pgTable(
@@ -297,7 +297,7 @@ export const costumeItems = pgTable(
   (t) => [index("items_part_idx").on(t.partId), index("items_status_idx").on(t.status), index("items_updated_idx").on(t.updatedAt)],
 );
 
-export const MOVE_TYPES = ["stock_in", "rent_out", "return_in", "damaged", "repaired", "lost", "found", "retired"] as const;
+export const MOVE_TYPES = ["stock_in", "rent_out", "return_in", "damaged", "repaired", "lost", "found", "retired", "sold", "unsold"] as const;
 
 export const itemMovements = pgTable(
   "item_movements",
@@ -419,6 +419,149 @@ export const loyaltyTiers = pgTable("loyalty_tiers", {
   benefit: varchar("benefit", { length: 160 }),
   ...timestamps,
 });
+
+// ===========================================================================
+// POS — sales and made-to-order work
+// ===========================================================================
+
+/** Things sold only (not rented), counted by quantity, e.g. bells, make-up, flowers. */
+export const products = pgTable(
+  "products",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    code: varchar("code", { length: 40 }).notNull().unique(),
+    name: varchar("name", { length: 120 }).notNull(),
+    priceCents: bigint("price_cents", { mode: "number" }).notNull().default(0),
+    costCents: bigint("cost_cents", { mode: "number" }).notNull().default(0),
+    stockQty: integer("stock_qty").notNull().default(0),
+    lowAt: integer("low_at").notNull().default(0),
+    active: boolean("active").notNull().default(true),
+    note: varchar("note", { length: 200 }),
+    ...timestamps,
+  },
+  (t) => [index("products_updated_idx").on(t.updatedAt)],
+);
+
+export const PRODUCT_MOVES = ["stock_in", "sold", "adjust", "unsold"] as const;
+export const productMoves = pgTable(
+  "product_moves",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    type: varchar("type", { length: 10, enum: PRODUCT_MOVES }).notNull(),
+    qty: integer("qty").notNull(),
+    branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
+    saleId: uuid("sale_id"),
+    note: varchar("note", { length: 200 }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    at: timestamp("at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("product_moves_product_idx").on(t.productId, t.at)],
+);
+
+/** One sale at the counter. The id is made on the device so offline sales sync once. */
+export const sales = pgTable(
+  "sales",
+  {
+    id: uuid("id").primaryKey(),
+    code: varchar("code", { length: 16 }).notNull().unique(),
+    branchId: uuid("branch_id").references(() => branches.id, { onDelete: "restrict" }),
+    buyerName: varchar("buyer_name", { length: 120 }),
+    buyerPhone: varchar("buyer_phone", { length: 20 }),
+    subtotalCents: bigint("subtotal_cents", { mode: "number" }).notNull(),
+    discountCents: bigint("discount_cents", { mode: "number" }).notNull().default(0),
+    totalCents: bigint("total_cents", { mode: "number" }).notNull(),
+    method: varchar("method", { length: 10, enum: PAYMENT_METHODS }).notNull().default("cash"),
+    note: varchar("note", { length: 200 }),
+    soldAt: timestamp("sold_at", { withTimezone: true }).notNull(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    syncIssue: varchar("sync_issue", { length: 300 }),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidedBy: uuid("voided_by").references(() => users.id, { onDelete: "set null" }),
+    voidReason: varchar("void_reason", { length: 200 }),
+    ...timestamps,
+  },
+  (t) => [index("sales_sold_idx").on(t.soldAt), index("sales_updated_idx").on(t.updatedAt)],
+);
+
+export const SALE_LINE_KINDS = ["piece", "product", "custom"] as const;
+export const saleLines = pgTable(
+  "sale_lines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    saleId: uuid("sale_id")
+      .notNull()
+      .references(() => sales.id, { onDelete: "cascade" }),
+    kind: varchar("kind", { length: 8, enum: SALE_LINE_KINDS }).notNull(),
+    itemId: uuid("item_id").references(() => costumeItems.id, { onDelete: "set null" }),
+    productId: uuid("product_id").references(() => products.id, { onDelete: "set null" }),
+    description: varchar("description", { length: 160 }).notNull(),
+    qty: integer("qty").notNull().default(1),
+    unitCents: bigint("unit_cents", { mode: "number" }).notNull(),
+    lineCents: bigint("line_cents", { mode: "number" }).notNull(),
+  },
+  (t) => [index("sale_lines_sale_idx").on(t.saleId)],
+);
+
+/** Made to order when stock is short: made by the studio, then rented or sold. */
+export const ORDER_KINDS = ["rent", "sell"] as const;
+export const ORDER_STATUS = ["ordered", "making", "ready", "delivered", "returned", "closed", "cancelled"] as const;
+export const orders = pgTable(
+  "orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    code: varchar("code", { length: 16 }).notNull().unique(),
+    branchId: uuid("branch_id").references(() => branches.id, { onDelete: "restrict" }),
+    kind: varchar("kind", { length: 4, enum: ORDER_KINDS }).notNull(),
+    status: varchar("status", { length: 10, enum: ORDER_STATUS }).notNull().default("ordered"),
+    buyerName: varchar("buyer_name", { length: 120 }).notNull(),
+    buyerPhone: varchar("buyer_phone", { length: 20 }),
+    buyerNic: varchar("buyer_nic", { length: 12 }),
+    // [{ description, qty, unitCents }]
+    lines: jsonb("lines").$type<{ description: string; qty: number; unitCents: number }[]>().notNull(),
+    totalCents: bigint("total_cents", { mode: "number" }).notNull(),
+    depositCents: bigint("deposit_cents", { mode: "number" }).notNull().default(0),
+    readyBy: date("ready_by", { mode: "string" }).notNull(),
+    eventDate: date("event_date", { mode: "string" }),
+    returnBy: date("return_by", { mode: "string" }),
+    note: varchar("note", { length: 500 }),
+    makerNote: varchar("maker_note", { length: 500 }),
+    damageCents: bigint("damage_cents", { mode: "number" }).notNull().default(0),
+    damageNote: varchar("damage_note", { length: 200 }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+    returnedAt: timestamp("returned_at", { withTimezone: true }),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelReason: varchar("cancel_reason", { length: 200 }),
+    ...timestamps,
+  },
+  (t) => [index("orders_status_idx").on(t.status, t.readyBy)],
+);
+
+/**
+ * Money in or out on an order. advance / balance / damage are income;
+ * deposit is held money (not income) and refund pays deposit or advance back.
+ */
+export const ORDER_PAY_KINDS = ["advance", "balance", "deposit", "damage", "refund"] as const;
+export const orderPayments = pgTable(
+  "order_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    kind: varchar("kind", { length: 8, enum: ORDER_PAY_KINDS }).notNull(),
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    method: varchar("method", { length: 10, enum: PAYMENT_METHODS }).notNull().default("cash"),
+    note: varchar("note", { length: 200 }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    at: timestamp("at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("order_payments_order_idx").on(t.orderId)],
+);
 
 /** Every change sent by a POS device. The op id makes a retried send harmless. */
 export const syncOps = pgTable(

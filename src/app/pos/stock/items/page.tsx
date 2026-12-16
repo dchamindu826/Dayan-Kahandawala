@@ -10,7 +10,7 @@ import { ItemStatusSheet } from "../StockForms";
 
 export const metadata = { title: "All pieces" };
 
-const STATUS: Record<string, string> = { in_stock: "In stock", rented: "On rent", damaged: "Needs repair", lost: "Lost", retired: "Retired" };
+const STATUS: Record<string, string> = { in_stock: "In stock", rented: "On rent", damaged: "Needs repair", lost: "Lost", retired: "Retired", sold: "Sold" };
 
 export default async function ItemsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; part?: string }> }) {
   await requireUser({ system: "pos", permission: "pos.stock" });

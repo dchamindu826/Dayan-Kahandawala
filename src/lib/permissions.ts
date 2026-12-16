@@ -23,6 +23,8 @@ export const PERMISSIONS: Record<SystemKey, { key: string; label: string }[]> = 
     { key: "pos.stock", label: "Stock & stock in" },
     { key: "pos.punch_out", label: "Punch out (issue)" },
     { key: "pos.punch_in", label: "Punch in (return)" },
+    { key: "pos.sell", label: "Sell items" },
+    { key: "pos.orders", label: "Made-to-order work" },
     { key: "pos.on_rent", label: "On rent" },
     { key: "pos.customers", label: "Customers" },
     { key: "pos.loyalty", label: "Loyalty & discounts" },
@@ -62,7 +64,7 @@ export const DEFAULT_ROLES: { name: string; description: string; permissions: st
   {
     name: "Front desk — POS",
     description: "Costume issue and return",
-    permissions: ["pos.punch_out", "pos.punch_in", "pos.on_rent", "pos.customers"],
+    permissions: ["pos.punch_out", "pos.punch_in", "pos.sell", "pos.orders", "pos.on_rent", "pos.customers"],
   },
   {
     name: "Front desk — Classes",

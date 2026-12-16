@@ -70,7 +70,7 @@ export default async function AdminHome() {
 
   const myBranches = scope ? branches.filter((b) => scope.includes(b.id)) : branches;
   const src = (k: string) => sources.find((s) => s.key === k)?.c ?? 0;
-  const posIncome = src("pos_rent") + src("pos_damage") + src("pos_other");
+  const posIncome = src("pos_rent") + src("pos_damage") + src("pos_sale") + src("pos_order") + src("pos_other");
   const money = [
     ...latestIn.map((r) => ({ in: true, d: r.d, at: r.at, title: r.source === "class_fee" ? "Class fee" : r.source.startsWith("pos") ? "Costume rent" : "Other income", detail: r.source === "manual" ? r.what : "", b: r.b, c: r.c })),
     ...latestOut.map((r) => ({ in: false, d: r.d, at: r.at, title: r.what, detail: r.to ?? "", b: r.b, c: r.c })),

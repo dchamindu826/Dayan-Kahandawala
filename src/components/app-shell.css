@@ -257,6 +257,7 @@ code { font: 700 13px var(--font); font-variant-numeric: tabular-nums; letter-sp
 .chip.st-damaged { background: var(--today-bg); color: var(--orange-ink); }
 .chip.st-lost { background: var(--late-bg); color: var(--bad-ink); }
 .chip.st-retired { background: var(--soft); color: var(--muted); }
+.chip.st-sold { background: var(--sun); color: #2a0f29; }
 
 /* ---- classes ---- */
 .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect } from "react";
+import { keepValues } from "@/lib/keep-form";
 import Sheet from "@/components/Sheet";
 import { deleteRole, saveRole, type FormResult } from "../actions";
 
@@ -22,7 +23,7 @@ function RoleForm({ groups, role, close }: { groups: Group[]; role?: Role; close
   }, [state, close]);
 
   return (
-    <form action={action} noValidate>
+    <form onSubmit={keepValues(action)} noValidate>
       {role && <input type="hidden" name="id" value={role.id} />}
       <div className="form-grid">
         <label className="field">
@@ -69,7 +70,7 @@ function DeleteForm({ id, close }: { id: string; close: () => void }) {
     if (state?.ok) close();
   }, [state, close]);
   return (
-    <form action={action}>
+    <form onSubmit={keepValues(action)}>
       <input type="hidden" name="id" value={id} />
       <p style={{ marginTop: 0, color: "var(--muted)" }}>This role has no users. Deleting it cannot be undone.</p>
       {state?.error && <div className="alert">{state.error}</div>}

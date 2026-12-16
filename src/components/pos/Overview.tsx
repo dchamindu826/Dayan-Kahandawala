@@ -8,8 +8,8 @@ import { useState } from "react";
 import { dayMonthYear, weekday } from "@/lib/greet";
 import Icon from "../Icons";
 
-type Links = { punch: string; onRent: string; stock: string; stockIn: string; items: string; customers: string; set: string };
-type Can = { out: boolean; in: boolean; stock: boolean; customers: boolean };
+type Links = { punch: string; onRent: string; stock: string; stockIn: string; items: string; customers: string; set: string; sell: string };
+type Can = { out: boolean; in: boolean; stock: boolean; customers: boolean; sell: boolean };
 
 const initials = (n: string) => n.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 
@@ -67,6 +67,8 @@ export default function Overview({ links, can }: { links: Links; can: Can }) {
   const latePieces = late.reduce((a, x) => a + x.s.out, 0);
   const outPieces = out.reduce((a, x) => a + x.s.out, 0);
   const rentToday = todays.reduce((a, r) => a + r.netRentCents, 0);
+  const salesToday = v.sales.filter((s) => inBranch(s) && !s.voidedAt && dateOf(s.soldAt) === t);
+  const soldToday = salesToday.reduce((a, s) => a + s.totalCents, 0);
 
   return (
     <>
@@ -137,9 +139,9 @@ export default function Overview({ links, can }: { links: Links; can: Can }) {
         </Link>
 
         <section className="bt sun r-bl" style={{ justifyContent: "space-between" }}>
-          <b style={{ fontSize: 15 }}>Rent taken today</b>
-          <span className="big">{lkr(rentToday)}</span>
-          <small>{todays.length} bill{todays.length === 1 ? "" : "s"} today</small>
+          <b style={{ fontSize: 15 }}>Taken today</b>
+          <span className="big">{lkr(rentToday + soldToday)}</span>
+          <small>{todays.length} bill{todays.length === 1 ? "" : "s"}{salesToday.length ? ` · ${salesToday.length} sale${salesToday.length === 1 ? "" : "s"} ${lkr(soldToday)}` : ""}</small>
         </section>
 
         <section className="bt line c2">
@@ -159,7 +161,8 @@ export default function Overview({ links, can }: { links: Links; can: Can }) {
             {can.out && <Link className="act" href={links.punch}><span><Icon name="out" size={32} /></span>Punch out</Link>}
             {can.in && <Link className="act" href={`${links.punch}?tab=in`}><span><Icon name="in" size={32} /></span>Punch in</Link>}
             {can.stock && <Link className="act" href={links.stockIn}><span><Icon name="plus" size={32} /></span>Stock in</Link>}
-            {can.stock && <Link className="act" href={links.items}><span><Icon name="qr" size={32} /></span>Find a piece</Link>}
+            {can.sell && <Link className="act" href={links.sell}><span><Icon name="tag" size={32} /></span>Sell</Link>}
+            {can.stock && !can.sell && <Link className="act" href={links.items}><span><Icon name="qr" size={32} /></span>Find a piece</Link>}
             {!can.stock && <Link className="act" href={links.onRent}><span><Icon name="clock" size={32} /></span>On rent</Link>}
           </div>
         </section>

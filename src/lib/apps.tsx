@@ -27,6 +27,7 @@ export const APP_NAV: Record<SystemKey, NavEntry[]> = {
         { href: "/stock", label: "Costumes & jewellery", permission: "pos.stock" },
         { href: "/stock/in", label: "Stock in", permission: "pos.stock" },
         { href: "/stock/items", label: "All pieces", permission: "pos.stock" },
+        { href: "/stock/products", label: "Sale products", permission: "pos.stock" },
       ],
     },
     {
@@ -37,6 +38,15 @@ export const APP_NAV: Record<SystemKey, NavEntry[]> = {
         { href: "/punch?tab=in", label: "Punch in (return)", permission: "pos.punch_in" },
       ],
     },
+    {
+      href: "/sell",
+      label: "Sell", icon: "tag",
+      subs: [
+        { href: "/sell", label: "New sale", permission: "pos.sell" },
+        { href: "/sales", label: "Sales history", permission: "pos.sell" },
+      ],
+    },
+    { href: "/orders", label: "Made to order", icon: "scissors", permission: "pos.orders" },
     { href: "/on-rent", label: "On rent", icon: "clock", permission: "pos.on_rent" },
     { href: "/customers", label: "Customers", icon: "users", permission: "pos.customers" },
     { href: "/loyalty", label: "Loyalty", icon: "star", permission: "pos.loyalty" },

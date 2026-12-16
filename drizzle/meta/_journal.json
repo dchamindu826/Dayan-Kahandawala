@@ -36,6 +36,13 @@
       "when": 1797146254299,
       "tag": "0004_sms_ref",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797423252455,
+      "tag": "0005_sales_orders",
+      "breakpoints": true
     }
   ]
 }

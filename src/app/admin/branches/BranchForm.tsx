@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect } from "react";
+import { keepValues } from "@/lib/keep-form";
 import Sheet from "@/components/Sheet";
 import { saveBranch, type FormResult } from "../actions";
 
@@ -20,7 +21,7 @@ function BranchForm({ branch, close }: { branch?: Branch; close: () => void }) {
     if (state?.ok) close();
   }, [state, close]);
   return (
-    <form action={action} noValidate>
+    <form onSubmit={keepValues(action)} noValidate>
       {branch && <input type="hidden" name="id" value={branch.id} />}
       <div className="form-grid">
         <label className="field">

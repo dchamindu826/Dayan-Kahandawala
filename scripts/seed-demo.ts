@@ -10,11 +10,13 @@
  *   - ~45 customers and ~60 bills over the last 2 months (returned, open and late)
  *   - teachers, classes on every day of the week, ~55 students, attendance and fees
  *   - expenses and teacher payments, so the Admin reports have money in and out
+ *   - sale products, counter sales and made-to-order jobs (to rent and to sell)
  *
  * Bills, returns, attendance and fees go through the same code the devices use
  * when they sync, so income, audit trail and loyalty points are all real.
  *
- * Run again on a seeded demo database it also adds the demo costume photos if missing.
+ * Run again on a seeded demo database it also adds the demo costume photos, and the
+ * sales and made-to-order demo, if missing.
  *
  * Safety: it adds no data if the database already has costumes, bills or students
  * (it is for a demo database, never for the studio's live data). Run again on a
@@ -34,6 +36,8 @@ import { applyOps as classOps } from "../src/lib/classes/server";
 import { DEFAULT_ROLES, systemsFor } from "../src/lib/permissions";
 import { applyOps as posOps, ensurePosDefaults } from "../src/lib/pos/server";
 import { addDays, todayLK } from "../src/lib/pos/rules";
+import { recordIncome } from "../src/lib/ledger";
+import { orderCodeFor } from "../src/lib/pos/orders";
 
 // ---------------------------------------------------------------- helpers
 let seed = 20261213;
@@ -121,6 +125,71 @@ async function attachPhotos(userId: string | null) {
 }
 
 // ---------------------------------------------------------------- main
+
+/** Sale products, some counter sales and made-to-order jobs. Runs once (skips if products exist). */
+async function addShopDemo(actor: SessionUser, branchId: string | null) {
+  const [{ n }] = (await db.execute<{ n: number }>(sql`select count(*)::int as n from products`)).rows;
+  if (n > 0) return false;
+  const PRODUCTS = [
+    ["BELL01", "Ankle bells (pair)", 1500, 900, 24],
+    ["FLWR01", "Jasmine hair flowers", 450, 200, 40],
+    ["MKUP01", "Stage make-up kit", 3800, 2600, 8],
+    ["PINS01", "Saree pins (box)", 250, 120, 60],
+    ["DUPT01", "Dupatta — gold border", 2200, 1400, 2],
+  ] as const;
+  const prods = await db
+    .insert(schema.products)
+    .values(PRODUCTS.map(([code, name, price, cost, qty]) => ({ code, name, priceCents: rs(price), costCents: rs(cost), stockQty: qty, lowAt: 3 })))
+    .returning();
+  await db.insert(schema.productMoves).values(prods.map((p) => ({ productId: p.id, type: "stock_in" as const, qty: p.stockQty, userId: actor.id, note: "Opening stock" })));
+
+  // Counter sales over the last 3 weeks (through the same code the devices use)
+  const sales: ReturnType<typeof op>[] = [];
+  for (let daysAgo = 20; daysAgo >= 0; daysAgo--) {
+    if (rnd() < 0.45) continue;
+    const day = addDays(today, -daysAgo);
+    const lines = Array.from({ length: int(1, 3) }, () => pick(prods)).filter((p, i, a) => a.indexOf(p) === i);
+    const soldAt = at(day, `${String(int(9, 17)).padStart(2, "0")}:${pick(["10", "25", "40", "55"])}`);
+    sales.push(op("sale.create", {
+      id: randomUUID(), branchId, buyerName: rnd() < 0.5 ? person() : null, buyerPhone: null,
+      lines: lines.map((p) => ({ kind: "product", productId: p.id, description: p.name, qty: int(1, 3), unitCents: p.priceCents })),
+      discountCents: 0, method: pick(["cash", "cash", "card"]), note: null, soldAt,
+    }, soldAt));
+  }
+  await check("Sales", await posOps(actor, sales));
+
+  // Made-to-order jobs: one in each step
+  const JOBS = [
+    { kind: "sell", status: "making", lines: [["Pooja dress, size S, white & gold", 2, 4500]], ready: 5, paid: [["advance", 4000]] },
+    { kind: "rent", status: "ordered", lines: [["Kandyan ves set for groom, size L", 1, 9000]], ready: 9, ret: 14, deposit: 15000, paid: [["advance", 3000]] },
+    { kind: "sell", status: "ready", lines: [["Low country masks (set of 3)", 1, 7500], ["Painted drum strap", 1, 1800]], ready: -1, paid: [["advance", 5000]] },
+    { kind: "rent", status: "delivered", lines: [["Sabaragamuwa costumes, size M", 4, 2500]], ready: -4, ret: 2, deposit: 20000, paid: [["advance", 4000], ["balance", 6000], ["deposit", 20000]] },
+    { kind: "sell", status: "closed", lines: [["Kandyan headdress, custom fit", 1, 12000]], ready: -10, paid: [["advance", 6000], ["balance", 6000]] },
+  ] as const;
+  for (const j of JOBS) {
+    const id = randomUUID();
+    const code = orderCodeFor(id);
+    const lines = j.lines.map(([description, qty, price]) => ({ description, qty, unitCents: rs(price) }));
+    const total = lines.reduce((a, l) => a + l.qty * l.unitCents, 0);
+    const created = new Date(at(addDays(today, Math.min(j.ready, 0) - 7), "11:00"));
+    const buyer = person();
+    await db.insert(schema.orders).values({
+      id, code, branchId, kind: j.kind, status: j.status, buyerName: buyer, buyerPhone: `+94${phone().slice(1)}`, buyerNic: j.kind === "rent" ? nic(2) : null,
+      lines, totalCents: total, depositCents: "deposit" in j ? rs(j.deposit) : 0, readyBy: addDays(today, j.ready), returnBy: "ret" in j ? addDays(today, j.ret) : null,
+      note: "Measurements taken at the counter", createdBy: actor.id, createdAt: created, updatedAt: created,
+      deliveredAt: j.status === "delivered" || j.status === "closed" ? new Date(at(addDays(today, j.ready), "15:00")) : null,
+      closedAt: j.status === "closed" ? new Date(at(addDays(today, j.ready), "15:00")) : null,
+    });
+    for (const [kind, amount] of j.paid) {
+      const [p] = await db.insert(schema.orderPayments).values({ orderId: id, kind, amountCents: rs(amount), method: "cash", userId: actor.id, at: created }).returning();
+      if (kind !== "deposit") {
+        await recordIncome(db, { entryDate: todayLK(created), branchId, source: "pos_order", description: `${kind === "advance" ? "Advance" : "Balance"} · order ${code} · ${buyer}`, amountCents: rs(amount), method: "cash", refType: "order_payment", refId: p.id, createdBy: actor.id });
+      }
+    }
+  }
+  return true;
+}
+
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set");
   const [{ n: billCount }] = (await db.execute<{ n: number }>(sql`select count(*)::int as n from rentals`)).rows;
@@ -137,6 +206,11 @@ async function main() {
       await db.delete(schema.sessions).where(inArray(schema.sessions.userId, demo.map((u) => u.id)));
       const added = await attachPhotos(demo.find((u) => u.phone === "0770000000")?.id ?? null);
       if (added) console.log(`✓ added ${added} costume photo${added > 1 ? "s" : ""}`);
+      const owner = demo.find((u) => u.phone === "0770000000") ?? demo[0];
+      const superRole = (await db.query.roles.findFirst({ where: eq(schema.roles.isSuperAdmin, true) }))!;
+      const firstPos = await db.query.branches.findFirst({ where: eq(schema.branches.hasPos, true) });
+      const shopActor: SessionUser = { id: owner.id, name: owner.name, phone: owner.phone, roleId: superRole.id, roleName: superRole.name, isSuperAdmin: true, permissions: superRole.permissions, systems: systemsFor(superRole.permissions), branchIds: [], mustChangePassword: false };
+      if (await addShopDemo(shopActor, firstPos?.id ?? null)) console.log("✓ added sale products, sales and made-to-order jobs");
       console.log(`
 Demo data is already in this database, so only the demo sign-ins were reset.
 New password for all of them: ${password}
@@ -293,6 +367,8 @@ ${demo.map((u) => `  ${u.phone}  ${u.name}`).sort().join("\n")}
   }
   for (let i = 0; i < posQueue.length; i += 150) await check("POS", await posOps(actor, posQueue.slice(i, i + 150)));
   console.log(`✓ ${bills.length} costume bills`);
+  await addShopDemo(actor, colombo);
+  console.log("✓ sale products, sales and made-to-order jobs");
 
   // ---- teachers, classes and students
   const T = async (name: string, subject: string) => (await db.insert(schema.teachers).values({ name, subject, phone: phone() }).returning())[0];
@@ -400,6 +476,7 @@ ${demo.map((u) => `  ${u.phone}  ${u.name}`).sort().join("\n")}
   await db.execute(sql`update audit_log a set at = x.back from (select rental_id, max(returned_at) as back from rental_items group by rental_id) x where a.action = 'items_returned' and a.entity_id = x.rental_id::text`);
   await db.execute(sql`update audit_log a set at = r.settled_at from rentals r where a.action = 'deposit_settled' and a.entity_id = r.id::text and r.settled_at is not null`);
   await db.execute(sql`update audit_log a set at = c.created_at from customers c where a.action = 'customer_saved' and a.entity_id = c.id::text`);
+  await db.execute(sql`update audit_log a set at = s.sold_at from sales s where a.action = 'sale_made' and a.entity_id = s.id::text`);
   await db.execute(sql`update sync_ops set received_at = made_at where device_id = ${DEVICE}`);
 
   console.log(`

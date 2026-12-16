@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect } from "react";
+import { keepValues } from "@/lib/keep-form";
 import Sheet from "@/components/Sheet";
 import { createUser, resetPassword, updateUser, type FormResult } from "../actions";
 
@@ -24,7 +25,7 @@ function UserForm({ roles, branches, user, close }: { roles: Opt[]; branches: Op
   if (state?.tempPassword) return <TempPassword state={state} close={close} />;
 
   return (
-    <form action={action} noValidate>
+    <form onSubmit={keepValues(action)} noValidate>
       {user && <input type="hidden" name="id" value={user.id} />}
       <div className="form-grid">
         <label className="field full">
@@ -87,7 +88,7 @@ function ResetForm({ id, close }: { id: string; close: () => void }) {
   const [state, action, pending] = useActionState<FormResult, FormData>(resetPassword, undefined);
   if (state?.tempPassword) return <TempPassword state={state} close={close} />;
   return (
-    <form action={action}>
+    <form onSubmit={keepValues(action)}>
       <input type="hidden" name="id" value={id} />
       <p style={{ marginTop: 0, color: "var(--muted)" }}>
         A new one-time password will be made. They will be signed out everywhere and must pick their own password on next sign in.

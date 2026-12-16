@@ -8,6 +8,7 @@ const TYPES = ["image/webp", "image/jpeg", "image/png"];
 export async function POST(req: Request) {
   const user = await getUser();
   if (!user || !user.permissions.includes("pos.stock")) return Response.json({ error: "Not allowed" }, { status: 403 });
+  if (Number(req.headers.get("content-length") || 0) > MAX + 100_000) return Response.json({ error: "Photo is too large" }, { status: 413 });
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) return Response.json({ error: "No photo" }, { status: 400 });

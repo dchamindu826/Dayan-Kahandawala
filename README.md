@@ -93,6 +93,18 @@ Both apps install from the browser ("Install app" / "Add to Home screen").
 - Stock hub and Loyalty settings need the internet (back-office work).
 - USB QR scanners work as keyboards: scanning works even when no box is selected.
 - Bills and QR labels print on 80 mm thermal printers (browser print, 80 mm page).
+- **Selling** (`/pos/sell`, works offline): a piece from the rent stock (it becomes `sold` and
+  leaves the stock), a sale-only product (counted by quantity, managed in Stock hub → Sale
+  products), or anything else typed in. A cancelled sale (Sales history, needs `pos.stock`)
+  puts pieces and products back and voids the income.
+- **Damage on return:** any amount with a note (the note is required when there is a charge);
+  quick amounts and "Full value"; a warning when the amount is more than the piece is worth.
+
+**Made to order (`/pos/orders`, online):** when stock is short the studio makes the costume,
+then rents or sells it. Steps: Ordered → Being made → Ready → With the customer → (rent: Returned)
+→ Closed, or Cancelled before hand-over. Advance and balance payments are income (`pos_order`);
+a rent order's deposit is held, released on return, and any damage is charged as income
+(`pos_damage`); a refund on cancel is negative income.
 
 **Classes (done):** the Student portal and Overview use the same pattern
 (`src/lib/classes/client/store.ts`, `/api/classes/pull|push|live`). Attendance scans and
@@ -124,6 +136,12 @@ attendance sheets, reports, salaries, SMS settings) need the internet.
   Sessions last 30 days. Expired sessions and old login attempts are cleaned up hourly
   (`src/lib/jobs.ts`, started from `src/instrumentation.ts`).
 - `npm audit` is clean (Next's bundled PostCSS is pinned to the fixed version in `overrides`).
+- A user tied to some branches can only issue, return, settle or sell for those branches, and
+  only see their branches' orders and sales history.
+- Sync uploads are capped at 2 MB per send and photos at 1.5 MB; every sale line needs a price
+  above zero (checked on the server, not only on the screen). Every sale, cancel, order step and
+  payment is in the audit trail.
+- Forms keep what was typed when the server refuses it (`src/lib/keep-form.ts`).
 
 ## Backups
 
@@ -147,8 +165,9 @@ attendance sheets, reports, salaries, SMS settings) need the internet.
 npm run build
 E2E_DATABASE_URL=postgres://dayan:pw@localhost:5432/dayan_e2e npm run test:e2e   # WIPES that database
 ```
-104 browser checks across sign-in, Admin money, Stock hub, POS counters (two devices, offline,
-conflicts), and Classes (portal offline, SMS through a stand-in gateway, salaries). Needs Python
+151 browser checks across sign-in, Admin money, Stock hub, POS counters (two devices, offline,
+conflicts, damage), Classes (portal offline, SMS through a stand-in gateway, salaries), and
+sales and made-to-order (offline sale, cancel, rent order with deposit and damage, refunds). Needs Python
 Playwright (`pip install playwright && playwright install chromium`).
 
 Load test (use a copy of the database): `npm run loadtest -- http://localhost:3000 40 60`.
@@ -216,4 +235,5 @@ run `DATABASE_URL=… ops/backup.sh` from a PC now and then (Neon also keeps a s
 3. ✅ POS: stock in with photos & QR labels, punch out/in, deposits & damages, customers by NIC, loyalty, offline sync, live updates
 4. ✅ Classes: time table, QR class cards, offline student portal, attendance, fees + 80 mm receipts, reports, salaries, Dialog eSMS
 5. ✅ Hardening: security headers, backups with tested restore, health monitoring, load test, one-command test suite
+5b. ✅ Selling (rent-stock pieces, sale products, custom items), made-to-order jobs, damage with any amount
 6. Go live: free server now (`ops/setup-server.sh`), real VPS + domain later (`ops/MIGRATE.md`)

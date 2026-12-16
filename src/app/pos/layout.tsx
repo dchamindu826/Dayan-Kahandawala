@@ -7,7 +7,7 @@ import { loginUrl, systemLink } from "@/lib/urls";
 import "@/components/pos/pos.css";
 
 /** Counter screens kept on the device for offline use. */
-const OFFLINE_PAGES = ["/", "/punch", "/on-rent", "/customers"];
+const OFFLINE_PAGES = ["/", "/punch", "/sell", "/on-rent", "/customers"];
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const user = await requireUser({ system: "pos" });

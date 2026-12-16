@@ -119,6 +119,8 @@ export function buckets(from: string, to: string): { unit: "day" | "month"; keys
 export const SOURCE_LABEL: Record<string, string> = {
   pos_rent: "Costume rent",
   pos_damage: "Damages & penalties",
+  pos_sale: "Sales",
+  pos_order: "Made-to-order work",
   pos_other: "Other POS",
   class_fee: "Class fees",
   manual: "Other income",

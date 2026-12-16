@@ -15,13 +15,13 @@
 
 import type { PullResult } from "../server";
 import type { Discount, PointRule, Tier } from "../rules";
-import { billCodeFor, normNic, settlementFor, todayLK } from "../rules";
+import { billCodeFor, normNic, saleCodeFor, settlementFor, todayLK } from "../rules";
 
 // ---------------------------------------------------------------- types
 export type Category = PullResult["categories"][number];
 export type CSet = PullResult["sets"][number];
 export type Part = PullResult["parts"][number];
-export type Item = { id: string; code: string; partId: string; branchId: string | null; costCents: number; status: "in_stock" | "rented" | "damaged" | "lost" | "retired"; note: string | null };
+export type Item = { id: string; code: string; partId: string; branchId: string | null; costCents: number; status: "in_stock" | "rented" | "damaged" | "lost" | "retired" | "sold"; note: string | null };
 export type Customer = { id: string; nic: string; name: string; phone: string | null; fbFollower: boolean; notes: string | null; local?: boolean };
 export type RentalLine = { itemId: string; returnedAt: string | null; missing: boolean; damageCents: number; damageNote: string | null };
 export type Rental = {
@@ -49,6 +49,42 @@ export type Rental = {
   pending?: boolean;
 };
 
+export type Product = { id: string; code: string; name: string; priceCents: number; stockQty: number; lowAt: number; active: boolean };
+export type SaleLine =
+  | { kind: "piece"; itemId: string; description: string; qty: 1; unitCents: number }
+  | { kind: "product"; productId: string; description: string; qty: number; unitCents: number }
+  | { kind: "custom"; description: string; qty: number; unitCents: number };
+export type Sale = {
+  id: string;
+  code: string;
+  branchId: string | null;
+  buyerName: string | null;
+  buyerPhone: string | null;
+  subtotalCents: number;
+  discountCents: number;
+  totalCents: number;
+  method: Rental["method"];
+  note: string | null;
+  soldAt: string;
+  createdBy: string | null;
+  syncIssue: string | null;
+  voidedAt: string | null;
+  voidReason: string | null;
+  lines: { kind: SaleLine["kind"]; itemId?: string | null; productId?: string | null; description: string; qty: number; unitCents: number }[];
+  pending?: boolean;
+};
+export type SalePayload = {
+  id: string;
+  branchId: string | null;
+  buyerName?: string | null;
+  buyerPhone?: string | null;
+  lines: SaleLine[];
+  discountCents: number;
+  method: Rental["method"];
+  note?: string | null;
+  soldAt: string;
+};
+
 export type CustomerIn = { nic: string; name: string; phone?: string | null; fbFollower?: boolean; notes?: string | null };
 export type IssuePayload = {
   id: string;
@@ -70,7 +106,8 @@ export type Op =
   | { id: string; deviceId: string; madeAt: string; type: "rental.issue"; payload: IssuePayload }
   | { id: string; deviceId: string; madeAt: string; type: "rental.return"; payload: ReturnPayload }
   | { id: string; deviceId: string; madeAt: string; type: "rental.settle"; payload: { rentalId: string; settledAt: string } }
-  | { id: string; deviceId: string; madeAt: string; type: "customer.save"; payload: CustomerIn };
+  | { id: string; deviceId: string; madeAt: string; type: "customer.save"; payload: CustomerIn }
+  | { id: string; deviceId: string; madeAt: string; type: "sale.create"; payload: SalePayload };
 export type Issue = { opId: string; type: Op["type"]; status: "warning" | "rejected"; message: string; label: string; at: string };
 
 type Tables = {
@@ -84,6 +121,8 @@ type Tables = {
   rules: PointRule[];
   tiers: Tier[];
   branches: { id: string; name: string; hasPos: boolean }[];
+  products: Product[];
+  sales: Sale[];
 };
 
 export type View = Tables & {
@@ -106,9 +145,12 @@ export type View = Tables & {
   customerByNic: Map<string, Customer>;
   rentalById: Map<string, Rental>;
   rentalByCode: Map<string, Rental>;
+  productById: Map<string, Product>;
+  productByCode: Map<string, Product>;
+  saleById: Map<string, Sale>;
 };
 
-const EMPTY: Tables = { categories: [], sets: [], parts: [], items: [], customers: [], rentals: [], discounts: [], rules: [], tiers: [], branches: [] };
+const EMPTY: Tables = { categories: [], sets: [], parts: [], items: [], customers: [], rentals: [], discounts: [], rules: [], tiers: [], branches: [], products: [], sales: [] };
 
 // ---------------------------------------------------------------- tiny IndexedDB helper
 const DB = "dayan-pos";
@@ -172,7 +214,11 @@ function build(): View {
     items: server.items.map((i) => ({ ...i })),
     customers: [...server.customers],
     rentals: server.rentals.map((r) => ({ ...r, items: r.items.map((l) => ({ ...l })) })),
+    products: (server.products ?? []).map((x) => ({ ...x })),
+    sales: [...(server.sales ?? [])],
   };
+  const productById = new Map(t.products.map((x) => [x.id, x]));
+  const saleIds = new Set(t.sales.map((x) => x.id));
   const itemById = new Map(t.items.map((i) => [i.id, i]));
   const customerByNic = new Map(t.customers.map((c) => [c.nic, c]));
   const rentalById = new Map(t.rentals.map((r) => [r.id, r]));
@@ -214,6 +260,27 @@ function build(): View {
         const it = itemById.get(id);
         if (it) it.status = "rented";
       });
+    }
+    if (op.type === "sale.create") {
+      const p = op.payload;
+      if (saleIds.has(p.id)) continue;
+      const subtotalCents = p.lines.reduce((a, l) => a + l.qty * l.unitCents, 0);
+      const discountCents = Math.min(subtotalCents, p.discountCents);
+      t.sales.push({
+        id: p.id, code: saleCodeFor(p.id), branchId: p.branchId, buyerName: p.buyerName ?? null, buyerPhone: p.buyerPhone ?? null, subtotalCents, discountCents,
+        totalCents: subtotalCents - discountCents, method: p.method, note: p.note ?? null, soldAt: p.soldAt, createdBy: null, syncIssue: null, voidedAt: null, voidReason: null, lines: p.lines, pending: true,
+      });
+      saleIds.add(p.id);
+      for (const l of p.lines) {
+        if (l.kind === "piece") {
+          const it = itemById.get(l.itemId);
+          if (it && (it.status === "in_stock" || it.status === "damaged")) it.status = "sold";
+        }
+        if (l.kind === "product") {
+          const pr = productById.get(l.productId);
+          if (pr) pr.stockQty -= l.qty;
+        }
+      }
     }
     if (op.type === "rental.return") {
       const r = rentalById.get(op.payload.rentalId);
@@ -261,6 +328,9 @@ function build(): View {
     customerByNic,
     rentalById,
     rentalByCode: new Map(t.rentals.map((r) => [r.billCode, r])),
+    productById,
+    productByCode: new Map(t.products.map((x) => [x.code.toUpperCase(), x])),
+    saleById: new Map(t.sales.map((x) => [x.id, x])),
   };
 }
 
@@ -296,6 +366,9 @@ function applyPull(p: PullResult) {
     rules: p.loyalty.rules as unknown as PointRule[],
     tiers: p.loyalty.tiers as unknown as Tier[],
     branches: p.branches,
+    products: mergeById(base.products ?? [], p.products as unknown as Product[]),
+    // Keep 60 days of sales on the device
+    sales: mergeById(base.sales ?? [], p.sales as unknown as Sale[]).filter((x) => Date.parse(x.soldAt) > Date.now() - 60 * 864e5),
   };
   cursor = p.serverTime;
   status.lastSync = new Date().toISOString();
@@ -320,6 +393,7 @@ function labelFor(op: Op) {
   if (op.type === "rental.issue") return `Bill ${billCodeFor(op.payload.id)} for ${op.payload.customer.name}`;
   if (op.type === "rental.return") return `Return on bill ${server.rentals.find((r) => r.id === op.payload.rentalId)?.billCode ?? ""}`;
   if (op.type === "rental.settle") return `Settlement of bill ${server.rentals.find((r) => r.id === op.payload.rentalId)?.billCode ?? ""}`;
+  if (op.type === "sale.create") return `Sale ${saleCodeFor(op.payload.id)}`;
   return `Customer ${op.payload.name}`;
 }
 
@@ -438,6 +512,11 @@ export function returnItems(rentalId: string, items: ReturnPayload["items"]) {
 }
 export function settleRental(rentalId: string) {
   push({ type: "rental.settle", payload: { rentalId, settledAt: new Date().toISOString() } });
+}
+export function makeSale(p: Omit<SalePayload, "id" | "soldAt" | "branchId">): Sale {
+  const id = crypto.randomUUID();
+  push({ type: "sale.create", payload: { ...p, id, branchId, soldAt: new Date().toISOString() } });
+  return view.saleById.get(id)!;
 }
 export function saveCustomer(c: CustomerIn) {
   push({ type: "customer.save", payload: { ...c, nic: normNic(c.nic) } });

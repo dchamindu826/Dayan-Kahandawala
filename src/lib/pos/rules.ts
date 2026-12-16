@@ -23,7 +23,7 @@ export const dateOf = (iso: string | Date) => todayLK(new Date(iso));
 
 // ---------- bill code ----------
 /** Short, readable, made on the device from the bill's UUID: B-7K3Q9X2M */
-export function billCodeFor(id: string) {
+export function billCodeFor(id: string, prefix = "B") {
   // 40 bits of the UUID fit safely in a JS number
   let x = parseInt(id.replace(/-/g, "").slice(0, 10), 16);
   const alphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -32,8 +32,11 @@ export function billCodeFor(id: string) {
     s = alphabet[x % 31] + s;
     x = Math.floor(x / 31);
   }
-  return `B-${s}`;
+  return `${prefix}-${s}`;
 }
+
+/** Sale receipt number: S-7K3Q9X2M */
+export const saleCodeFor = (id: string) => billCodeFor(id, "S");
 
 // ---------- shapes shared with the device store ----------
 export type Discount = { id: string; name: string; cond: "ALL" | "FB" | "NEW" | "TIER" | "BIG"; param: string | null; kind: "FIXED" | "PCT"; value: number; once: boolean; active: boolean; sort: number };

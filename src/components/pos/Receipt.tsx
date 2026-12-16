@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { qrSvg } from "@/lib/qr";
 import { describe, fmtDay, fmtTime, lkr, maskNic } from "@/lib/pos/client/derive";
-import type { Rental, View } from "@/lib/pos/client/store";
+import type { Rental, Sale, View } from "@/lib/pos/client/store";
 
 /** 80 mm thermal bill. The QR holds the bill code, scanned at Punch in. */
 export function Receipt({ v, r, kind = "issue" }: { v: View; r: Rental; kind?: "issue" | "settle" }) {
@@ -97,6 +97,61 @@ export function ReceiptModal({ v, rentalId, kind, onClose }: { v: View; rentalId
           <button className="btn ghost" onClick={onClose}>Done</button>
         </div>
         <div className="receipt-wrap"><Receipt v={v} r={r} kind={kind} /></div>
+      </div>
+    </div>
+  );
+}
+
+/** 80 mm sale receipt. */
+export function SaleReceipt({ v, s }: { v: View; s: Sale }) {
+  const branch = v.branches.find((b) => b.id === s.branchId);
+  return (
+    <div className="receipt">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/logo.png" alt="Dayan Kahandawala" className="r-logo" />
+      <div className="r-center r-small">Dance Costume Renting Studio{branch ? ` · ${branch.name}` : ""}</div>
+      <div className="r-title">{s.voidedAt ? "SALE — VOID" : "SALE RECEIPT"}</div>
+      <div className="r-center r-code">{s.code}</div>
+      <div className="r-row"><span>Date</span><span>{fmtTime(s.soldAt)}</span></div>
+      {s.buyerName && <div className="r-row"><span>Buyer</span><span>{s.buyerName}</span></div>}
+      {s.buyerPhone && <div className="r-row"><span>Phone</span><span>{s.buyerPhone}</span></div>}
+      <hr />
+      {s.lines.map((l, i) => (
+        <div key={i}>
+          <div className="r-item"><span>{l.description}</span><span /></div>
+          <div className="r-row r-small"><span>{l.qty} × {lkr(l.unitCents)}</span><span>{lkr(l.qty * l.unitCents)}</span></div>
+        </div>
+      ))}
+      <hr />
+      <div className="r-row"><span>Subtotal</span><span>{lkr(s.subtotalCents)}</span></div>
+      {s.discountCents > 0 && <div className="r-row"><span>Discount</span><span>{lkr(-s.discountCents)}</span></div>}
+      <div className="r-row r-total"><span>PAID</span><span>{lkr(s.totalCents)}</span></div>
+      <div className="r-row r-small"><span>Paid by</span><span>{({ cash: "Cash", bank: "Bank transfer", card: "Card", online: "Online" } as const)[s.method]}</span></div>
+      {s.note && <div className="r-note">{s.note}</div>}
+      <div className="r-center r-small" style={{ marginTop: 8 }}>Thank you!</div>
+    </div>
+  );
+}
+
+export function SaleReceiptModal({ v, saleId, onClose }: { v: View; saleId: string; onClose: () => void }) {
+  const s = v.saleById.get(saleId);
+  const [printed, setPrinted] = useState(false);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  if (!s) return null;
+  return (
+    <div className="sheet receipt-sheet" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="sheet-box glass" role="dialog" aria-label="Sale receipt" style={{ width: "min(420px, 100%)" }}>
+        <div className="no-print" style={{ display: "flex", gap: 8, marginBottom: 12, alignItems: "center" }}>
+          <strong style={{ flex: 1 }}>Sale {s.code}{s.pending ? " · saved on this device" : ""}</strong>
+          <button className="btn" onClick={() => { printReceipt(); setPrinted(true); }}>{printed ? "Print again" : "Print"}</button>
+          <button className="btn ghost" onClick={onClose}>Done</button>
+        </div>
+        {s.syncIssue && <div className="alert warn no-print" style={{ marginBottom: 10 }}>{s.syncIssue}</div>}
+        <div className="receipt-wrap"><SaleReceipt v={v} s={s} /></div>
       </div>
     </div>
   );

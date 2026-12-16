@@ -1,12 +1,12 @@
 import "server-only";
-import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import type { SessionUser } from "@/lib/auth";
 import { recordIncome } from "@/lib/ledger";
 import { notify } from "@/lib/live";
 import { normalizePhone } from "@/lib/phone";
-import { billCodeFor, DEFAULT_DISCOUNTS, DEFAULT_RULES, DEFAULT_TIERS, normNic, todayLK, validNic } from "./rules";
+import { billCodeFor, DEFAULT_DISCOUNTS, DEFAULT_RULES, DEFAULT_TIERS, normNic, saleCodeFor, todayLK, validNic } from "./rules";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -42,7 +42,9 @@ export async function pull(since: string | null) {
   const changed = <T extends { updatedAt: unknown }>(t: T) => gt(t.updatedAt as never, after);
   const serverTime = new Date().toISOString();
 
-  const [categories, sets, parts, items, customers, rentals, discounts, rules, tiers, branches] = await Promise.all([
+  // A first pull brings the last 60 days of sales; later pulls bring whatever changed
+  const salesAfter = since ? after : new Date(Date.now() - 60 * 864e5);
+  const [categories, sets, parts, items, customers, rentals, discounts, rules, tiers, branches, products, sales] = await Promise.all([
     db.select().from(schema.costumeCategories).where(changed(schema.costumeCategories)),
     db.select().from(schema.costumeSets).where(changed(schema.costumeSets)),
     db.select().from(schema.costumeParts).where(changed(schema.costumeParts)),
@@ -56,7 +58,13 @@ export async function pull(since: string | null) {
     db.select().from(schema.loyaltyRules),
     db.select().from(schema.loyaltyTiers),
     db.select({ id: schema.branches.id, name: schema.branches.name, hasPos: schema.branches.hasPos }).from(schema.branches),
+    db
+      .select({ id: schema.products.id, code: schema.products.code, name: schema.products.name, priceCents: schema.products.priceCents, stockQty: schema.products.stockQty, lowAt: schema.products.lowAt, active: schema.products.active })
+      .from(schema.products)
+      .where(changed(schema.products)),
+    db.select().from(schema.sales).where(gte(schema.sales.updatedAt, salesAfter)),
   ]);
+  const saleLines = sales.length ? await db.select().from(schema.saleLines).where(inArray(schema.saleLines.saleId, sales.map((s) => s.id))) : [];
   const lines = rentals.length
     ? await db.select().from(schema.rentalItems).where(inArray(schema.rentalItems.rentalId, rentals.map((r) => r.id)))
     : [];
@@ -83,12 +91,32 @@ export async function pull(since: string | null) {
     })),
     loyalty: { discounts, rules, tiers },
     branches,
+    products,
+    sales: sales.map((s) => ({
+      id: s.id,
+      code: s.code,
+      branchId: s.branchId,
+      buyerName: s.buyerName,
+      buyerPhone: s.buyerPhone,
+      subtotalCents: s.subtotalCents,
+      discountCents: s.discountCents,
+      totalCents: s.totalCents,
+      method: s.method,
+      note: s.note,
+      soldAt: s.soldAt.toISOString(),
+      createdBy: s.createdBy,
+      syncIssue: s.syncIssue,
+      voidedAt: s.voidedAt?.toISOString() ?? null,
+      voidReason: s.voidReason,
+      lines: saleLines.filter((l) => l.saleId === s.id).map((l) => ({ kind: l.kind, itemId: l.itemId, productId: l.productId, description: l.description, qty: l.qty, unitCents: l.unitCents })),
+    })),
   };
 }
 export type PullResult = Awaited<ReturnType<typeof pull>>;
 
 // ---------------------------------------------------------------- push (apply device ops)
 const money = z.number().int().min(0).max(1e11);
+const price = z.number().int().min(1, "Every line needs a price more than zero").max(1e11);
 const customerIn = z.object({
   nic: z.string().refine(validNic, "Enter a valid NIC number"),
   name: z.string().trim().min(2, "Enter the customer's name").max(120),
@@ -126,6 +154,29 @@ const opSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("rental.settle"), payload: z.object({ rentalId: z.string().uuid(), settledAt: z.string() }) }),
   z.object({ type: z.literal("customer.save"), payload: customerIn }),
+  z.object({
+    type: z.literal("sale.create"),
+    payload: z.object({
+      id: z.string().uuid(),
+      branchId: z.string().uuid().nullable(),
+      buyerName: z.string().trim().max(120).optional().nullable(),
+      buyerPhone: z.string().trim().max(20).optional().nullable(),
+      lines: z
+        .array(
+          z.discriminatedUnion("kind", [
+            z.object({ kind: z.literal("piece"), itemId: z.string().uuid(), description: z.string().trim().min(1).max(160), qty: z.literal(1), unitCents: price }),
+            z.object({ kind: z.literal("product"), productId: z.string().uuid(), description: z.string().trim().min(1).max(160), qty: z.number().int().min(1).max(10000), unitCents: price }),
+            z.object({ kind: z.literal("custom"), description: z.string().trim().min(2, "Describe the custom item").max(160), qty: z.number().int().min(1).max(10000), unitCents: price }),
+          ]),
+        )
+        .min(1, "Add at least one item")
+        .max(200),
+      discountCents: money,
+      method: z.enum(schema.PAYMENT_METHODS),
+      note: z.string().trim().max(200).optional().nullable(),
+      soldAt: z.string(),
+    }),
+  }),
 ]);
 
 export type DeviceOp = { id: string; deviceId: string; madeAt: string } & z.infer<typeof opSchema>;
@@ -136,9 +187,16 @@ const PERM: Record<DeviceOp["type"], string[]> = {
   "rental.return": ["pos.punch_in"],
   "rental.settle": ["pos.punch_in"],
   "customer.save": ["pos.customers", "pos.punch_out"],
+  "sale.create": ["pos.sell"],
 };
 
 class Reject extends Error {}
+
+/** A user tied to some branches may only work on those branches' bills. */
+function inScope(user: SessionUser, branchId: string | null) {
+  if (user.isSuperAdmin || !user.branchIds.length || !branchId) return true;
+  return user.branchIds.includes(branchId);
+}
 
 export async function applyOps(user: SessionUser, raw: unknown[]): Promise<OpResult[]> {
   const results: OpResult[] = [];
@@ -232,6 +290,7 @@ async function apply(tx: Tx, user: SessionUser, op: DeviceOp): Promise<string | 
       const p = op.payload;
       if (await tx.query.rentals.findFirst({ where: eq(schema.rentals.id, p.id) })) return null;
       if (p.branchId && !(await tx.query.branches.findFirst({ where: eq(schema.branches.id, p.branchId) }))) throw new Reject("Unknown branch");
+      if (!inScope(user, p.branchId)) throw new Reject("You cannot issue for that branch");
       const customerId = await upsertCustomer(tx, p.customer);
       const ids = [...new Set(p.itemIds)];
       const items = await tx.select().from(schema.costumeItems).where(inArray(schema.costumeItems.id, ids)).for("update");
@@ -281,10 +340,94 @@ async function apply(tx: Tx, user: SessionUser, op: DeviceOp): Promise<string | 
       return syncIssue;
     }
 
+    case "sale.create": {
+      const p = op.payload;
+      if (await tx.query.sales.findFirst({ where: eq(schema.sales.id, p.id) })) return null;
+      if (p.branchId && !(await tx.query.branches.findFirst({ where: eq(schema.branches.id, p.branchId) }))) throw new Reject("Unknown branch");
+      if (!inScope(user, p.branchId)) throw new Reject("You cannot sell for that branch");
+      const code = saleCodeFor(p.id);
+      const soldAt = safeDate(p.soldAt);
+      const warnings: string[] = [];
+
+      // Pieces from the rent stock: must exist; only free pieces change to sold
+      const pieceIds = [...new Set(p.lines.flatMap((l) => (l.kind === "piece" ? [l.itemId] : [])))];
+      if (pieceIds.length !== p.lines.filter((l) => l.kind === "piece").length) throw new Reject("The same piece is on this sale twice");
+      const pieces = pieceIds.length ? await tx.select().from(schema.costumeItems).where(inArray(schema.costumeItems.id, pieceIds)).for("update") : [];
+      if (pieces.length !== pieceIds.length) throw new Reject("Some pieces on this sale are not in the stock list");
+      const free = pieces.filter((i) => i.status === "in_stock" || i.status === "damaged");
+      const busy = pieces.filter((i) => !free.includes(i));
+      if (busy.length) warnings.push(`Already marked ${busy.map((b) => `${b.code} (${b.status.replace("_", " ")})`).join(", ")} — check these pieces`);
+
+      // Sale-only products: stock goes down even below zero (the counter already sold them)
+      const productQty = new Map<string, number>();
+      p.lines.forEach((l) => l.kind === "product" && productQty.set(l.productId, (productQty.get(l.productId) ?? 0) + l.qty));
+      const prods = productQty.size ? await tx.select().from(schema.products).where(inArray(schema.products.id, [...productQty.keys()])).for("update") : [];
+      if (prods.length !== productQty.size) throw new Reject("Some products on this sale no longer exist");
+      const short = prods.filter((x) => x.stockQty < (productQty.get(x.id) ?? 0));
+      if (short.length) warnings.push(`Stock went below zero for ${short.map((x) => x.name).join(", ")}`);
+
+      const subtotalCents = p.lines.reduce((a, l) => a + l.qty * l.unitCents, 0);
+      const discountCents = Math.min(subtotalCents, p.discountCents);
+      const totalCents = subtotalCents - discountCents;
+      const syncIssue = warnings.length ? warnings.join(". ").slice(0, 300) : null;
+      await tx.insert(schema.sales).values({
+        id: p.id,
+        code,
+        branchId: p.branchId,
+        buyerName: p.buyerName?.trim() || null,
+        buyerPhone: p.buyerPhone ? (normalizePhone(p.buyerPhone) ?? p.buyerPhone.slice(0, 20)) : null,
+        subtotalCents,
+        discountCents,
+        totalCents,
+        method: p.method,
+        note: p.note?.trim() || null,
+        soldAt,
+        createdBy: user.id,
+        syncIssue,
+      });
+      await tx.insert(schema.saleLines).values(
+        p.lines.map((l) => ({
+          saleId: p.id,
+          kind: l.kind,
+          itemId: l.kind === "piece" ? l.itemId : null,
+          productId: l.kind === "product" ? l.productId : null,
+          description: l.description,
+          qty: l.qty,
+          unitCents: l.unitCents,
+          lineCents: l.qty * l.unitCents,
+        })),
+      );
+      if (free.length) {
+        const ids = free.map((i) => i.id);
+        await tx.update(schema.costumeItems).set({ status: "sold", updatedAt: new Date() }).where(inArray(schema.costumeItems.id, ids));
+        await tx.insert(schema.itemMovements).values(ids.map((itemId) => ({ itemId, type: "sold" as const, userId: user.id, at: soldAt, note: `Sold on ${code}` })));
+      }
+      for (const [productId, qty] of productQty) {
+        await tx.update(schema.products).set({ stockQty: sql`${schema.products.stockQty} - ${qty}`, updatedAt: new Date() }).where(eq(schema.products.id, productId));
+        await tx.insert(schema.productMoves).values({ productId, type: "sold", qty: -qty, branchId: p.branchId, saleId: p.id, userId: user.id, at: soldAt });
+      }
+      if (totalCents > 0) {
+        await recordIncome(tx, {
+          entryDate: todayLK(soldAt),
+          branchId: p.branchId,
+          source: "pos_sale",
+          description: `Sale ${code}${p.buyerName?.trim() ? ` · ${p.buyerName.trim()}` : ""} · ${p.lines.length} line${p.lines.length > 1 ? "s" : ""}`,
+          amountCents: totalCents,
+          method: p.method,
+          refType: "sale",
+          refId: p.id,
+          createdBy: user.id,
+        });
+      }
+      await tx.insert(schema.auditLog).values({ userId: user.id, system: "pos", action: "sale_made", entity: "sale", entityId: p.id, branchId: p.branchId, details: { code, totalCents, discountCents, lines: p.lines.length, pieces: pieceIds.length, device: op.deviceId } });
+      return syncIssue;
+    }
+
     case "rental.return": {
       const p = op.payload;
       const rental = await tx.query.rentals.findFirst({ where: eq(schema.rentals.id, p.rentalId) });
       if (!rental) throw new Reject("Bill not found");
+      if (!inScope(user, rental.branchId)) throw new Reject("This bill belongs to another branch");
       if (rental.status === "settled") throw new Reject("This bill is already settled");
       const lines = await tx.select().from(schema.rentalItems).where(eq(schema.rentalItems.rentalId, p.rentalId));
       const at = safeDate(p.returnedAt);
@@ -323,6 +466,7 @@ async function apply(tx: Tx, user: SessionUser, op: DeviceOp): Promise<string | 
       const p = op.payload;
       const rental = await tx.query.rentals.findFirst({ where: eq(schema.rentals.id, p.rentalId) });
       if (!rental) throw new Reject("Bill not found");
+      if (!inScope(user, rental.branchId)) throw new Reject("This bill belongs to another branch");
       if (rental.status === "settled") return null;
       const lines = await tx
         .select({ l: schema.rentalItems, cost: schema.costumeItems.costCents, value: schema.costumeParts.valueCents, code: schema.costumeItems.code })

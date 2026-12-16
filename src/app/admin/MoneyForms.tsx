@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect } from "react";
+import { keepValues } from "@/lib/keep-form";
 import Sheet from "@/components/Sheet";
 import { addExpense, addIncome, voidEntry } from "./money-actions";
 import type { FormResult } from "./actions";
@@ -80,7 +81,7 @@ function IncomeForm({ branches, today, close }: { branches: Opt[]; today: string
   const [state, action, pending] = useActionState<FormResult, FormData>(addIncome, undefined);
   useCloseOnOk(state, close);
   return (
-    <form action={action} noValidate>
+    <form onSubmit={keepValues(action)} noValidate>
       <p style={{ marginTop: 0, color: "var(--muted)", fontSize: 14 }}>
         Costume rent, damages and class fees are added automatically by the POS and the Class dashboard. Use this for anything else
         (event fees, sponsorships, sales).
@@ -114,7 +115,7 @@ function ExpenseForm({ branches, today, categories, close }: { branches: Opt[]; 
   const [state, action, pending] = useActionState<FormResult, FormData>(addExpense, undefined);
   useCloseOnOk(state, close);
   return (
-    <form action={action} noValidate>
+    <form onSubmit={keepValues(action)} noValidate>
       <div className="form-grid">
         <Common branches={branches} today={today} />
         <label className="field">
@@ -157,7 +158,7 @@ function VoidForm({ kind, id, close }: { kind: string; id: string; close: () => 
   const [state, action, pending] = useActionState<FormResult, FormData>(voidEntry, undefined);
   useCloseOnOk(state, close);
   return (
-    <form action={action} noValidate>
+    <form onSubmit={keepValues(action)} noValidate>
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="id" value={id} />
       <p style={{ marginTop: 0, color: "var(--muted)", fontSize: 14 }}>

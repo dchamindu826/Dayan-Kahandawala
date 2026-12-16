@@ -84,6 +84,8 @@ export default function PunchIn({ initialBill }: { initialBill?: string }) {
     const items = Object.entries(back).map(([itemId, b]) => ({ itemId, damageCents: cents(b.damage), damageNote: b.note.trim() || null, needsRepair: b.repair }));
     if (!items.length) return setMsg({ text: "Scan the pieces that came back first", err: true });
     if (items.some((i) => i.damageCents < 0)) return setMsg({ text: "Damage amounts can't be negative", err: true });
+    const noNote = items.find((i) => i.damageCents > 0 && !i.damageNote);
+    if (noNote) return setMsg({ text: `Write what is damaged on ${v.itemById.get(noNote.itemId)?.code ?? "the piece"} before you punch in`, err: true });
     returnItems(r.id, items);
     setBack({});
     setMsg({ text: `${items.length} piece${items.length > 1 ? "s" : ""} punched in` });
@@ -143,13 +145,27 @@ export default function PunchIn({ initialBill }: { initialBill?: string }) {
                           <div className="meta">
                             {l.returnedAt ? `Back${l.damageCents ? ` · damage ${lkr(l.damageCents)}${l.damageNote ? ` (${l.damageNote})` : ""}` : ""}` : l.missing ? `Missing — charged ${lkr(d.valueCents)}` : b ? "Back now" : "Still with the customer"}
                           </div>
-                          {b && (
-                            <div className="form-grid" style={{ marginTop: 6, gridTemplateColumns: "120px 1fr auto" }}>
-                              <input className="input" style={{ height: 34, fontSize: 14 }} inputMode="decimal" placeholder="Damage Rs." value={b.damage} onChange={(e) => setBack((x) => ({ ...x, [l.itemId]: { ...b, damage: e.target.value } }))} aria-label={`Damage charge for ${it?.code}`} />
-                              <input className="input" style={{ height: 34, fontSize: 14 }} placeholder="What is damaged? (optional)" value={b.note} onChange={(e) => setBack((x) => ({ ...x, [l.itemId]: { ...b, note: e.target.value } }))} aria-label={`Damage note for ${it?.code}`} />
-                              <label className="check" style={{ height: 34 }}><input type="checkbox" checked={b.repair} onChange={(e) => setBack((x) => ({ ...x, [l.itemId]: { ...b, repair: e.target.checked } }))} /> Needs repair</label>
-                            </div>
-                          )}
+                          {b && (() => {
+                            const amount = cents(b.damage);
+                            const set = (patch: Partial<Back>) => setBack((x) => ({ ...x, [l.itemId]: { ...b, ...patch } }));
+                            return (
+                              <div className="dmg-box">
+                                <div className="dmg-presets" role="group" aria-label={`Damage charge for ${it?.code}`}>
+                                  <button type="button" className={`pill${!amount ? " on" : ""}`} onClick={() => set({ damage: "", note: "" })}>No damage</button>
+                                  {[250, 500, 1000].map((n) => (
+                                    <button key={n} type="button" className={`pill${amount === n * 100 ? " on" : ""}`} onClick={() => set({ damage: String(n) })}>Rs. {n}</button>
+                                  ))}
+                                  {d.valueCents > 0 && <button type="button" className={`pill${amount === d.valueCents ? " on" : ""}`} onClick={() => set({ damage: String(d.valueCents / 100), repair: true })}>Full value {lkr(d.valueCents)}</button>}
+                                </div>
+                                <div className="form-grid" style={{ gridTemplateColumns: "150px 1fr auto" }}>
+                                  <input className="input" style={{ height: 40, fontSize: 15 }} inputMode="decimal" placeholder="Other amount, Rs." value={b.damage} onChange={(e) => set({ damage: e.target.value })} aria-label={`Damage amount for ${it?.code}`} />
+                                  <input className="input" style={{ height: 40, fontSize: 15 }} placeholder={amount ? "What is damaged? (needed)" : "Note (optional)"} value={b.note} onChange={(e) => set({ note: e.target.value })} aria-label={`Damage note for ${it?.code}`} />
+                                  <label className="check" style={{ height: 40 }}><input type="checkbox" checked={b.repair} onChange={(e) => set({ repair: e.target.checked })} /> Needs repair</label>
+                                </div>
+                                {amount > 0 && d.valueCents > 0 && amount > d.valueCents && <div className="alert warn" style={{ padding: "6px 10px" }}>This is more than the piece is worth ({lkr(d.valueCents)}). Check the amount.</div>}
+                              </div>
+                            );
+                          })()}
                         </td>
                         <td style={{ textAlign: "right", width: 80 }}>
                           {!l.returnedAt && !l.missing && r.status !== "settled" && (b ? (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useState } from "react";
+import { keepValues } from "@/lib/keep-form";
 import { useRouter } from "next/navigation";
 import { stockIn, type StockResult } from "../actions";
 import { PhotoInput } from "../StockForms";
@@ -43,7 +44,7 @@ export default function StockInForm({ groups, branches, initialGroup, labelsBase
   const total = payload.reduce((a, l) => a + l.qty * (l.costCents || 0), 0);
 
   return (
-    <form action={action} className="card glass" noValidate>
+    <form onSubmit={keepValues(action)} className="card glass" noValidate>
       <input type="hidden" name="lines" value={JSON.stringify(payload)} />
       <div className="form-grid" style={{ gridTemplateColumns: "2fr 1fr" }}>
         <label className="field">

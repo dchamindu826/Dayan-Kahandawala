@@ -1,12 +1,13 @@
 "use client";
 
 import { useActionState } from "react";
+import { keepValues } from "@/lib/keep-form";
 import { changePassword } from "../../login/actions";
 
 export default function PasswordForm() {
   const [state, action, pending] = useActionState(changePassword, undefined);
   return (
-    <form action={action} className="login-form" noValidate>
+    <form onSubmit={keepValues(action)} className="login-form" noValidate>
       <label className="field">
         <span>Current password</span>
         <input className="input" type="password" name="current" autoComplete="current-password" />

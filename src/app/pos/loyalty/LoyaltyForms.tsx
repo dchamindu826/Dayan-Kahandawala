@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
+import { keepValues } from "@/lib/keep-form";
 import Sheet from "@/components/Sheet";
 import { COND_LABEL, RULE_LABEL, type Discount, type PointRule, type Tier } from "@/lib/pos/rules";
 import { deleteDiscount, deleteTier, saveDiscount, saveRules, saveTier, type LResult } from "./actions";
@@ -27,7 +28,7 @@ function DiscountForm({ d, tiers, close }: { d?: Discount; tiers: Tier[]; close:
   useClose(del, close);
   return (
     <>
-      <form action={action} noValidate>
+      <form onSubmit={keepValues(action)} noValidate>
         <input type="hidden" name="id" value={d?.id ?? ""} />
         <div className="form-grid">
           <label className="field full"><span>Name (shown on the bill)</span><input className="input" name="name" defaultValue={d?.name} placeholder="Facebook follower" autoFocus /></label>
@@ -82,7 +83,7 @@ export function RulesForm({ rules }: { rules: PointRule[] }) {
     if (state?.ok) setDirty(false);
   }, [state]);
   return (
-    <form action={action} onChange={() => setDirty(true)} noValidate>
+    <form onSubmit={keepValues(action)} onChange={() => setDirty(true)} noValidate>
       <table className="tbl">
         <thead><tr><th>Rule</th><th style={{ width: 110 }}>Points</th><th style={{ width: 70 }}>On</th></tr></thead>
         <tbody>
@@ -121,7 +122,7 @@ function TierForm({ t, close }: { t?: Tier; close: () => void }) {
   useClose(del, close);
   return (
     <>
-      <form action={action} noValidate>
+      <form onSubmit={keepValues(action)} noValidate>
         <input type="hidden" name="id" value={t?.id ?? ""} />
         <div className="form-grid">
           <label className="field"><span>Name</span><input className="input" name="name" defaultValue={t?.name} autoFocus /></label>

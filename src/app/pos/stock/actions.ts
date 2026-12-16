@@ -202,6 +202,7 @@ export async function setItemStatus(_: StockResult, fd: FormData): Promise<Stock
   const item = await db.query.costumeItems.findFirst({ where: eq(schema.costumeItems.id, id) });
   if (!item) return fail("Piece not found");
   if (item.status === "rented") return fail("This piece is out on a bill. Punch it in first.");
+  if (item.status === "sold") return fail("This piece was sold. Void the sale to bring it back.");
   if (item.status === status) return fail("Already in that state");
   const move = item.status === "lost" && status === "in_stock" ? "found" : STATUS_MOVE[status];
   await db.transaction(async (tx) => {

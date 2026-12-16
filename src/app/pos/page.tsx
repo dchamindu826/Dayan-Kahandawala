@@ -9,7 +9,7 @@ export default async function PosHome() {
   const has = (p: string) => user.permissions.includes(p);
   return (
     <Overview
-      can={{ out: has("pos.punch_out"), in: has("pos.punch_in"), stock: has("pos.stock"), customers: has("pos.customers") }}
+      can={{ out: has("pos.punch_out"), in: has("pos.punch_in"), stock: has("pos.stock"), customers: has("pos.customers"), sell: has("pos.sell") }}
       links={{
         punch: systemLink("pos", "/punch"),
         onRent: systemLink("pos", "/on-rent"),
@@ -17,6 +17,7 @@ export default async function PosHome() {
         stockIn: systemLink("pos", "/stock/in"),
         items: systemLink("pos", "/stock/items"),
         customers: systemLink("pos", "/customers"),
+        sell: systemLink("pos", "/sell"),
         set: systemLink("pos", "/stock/sets/"),
       }}
     />
