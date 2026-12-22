@@ -1,5 +1,4 @@
 import { redirect } from "next/navigation";
-import KandyanDancer from "@/components/KandyanDancer";
 import { getUser, homeFor } from "@/lib/auth";
 import LoginForm from "./LoginForm";
 import "./login.css";
@@ -14,9 +13,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <main className="login">
       <section className="login-stage" aria-hidden>
-        <div className="login-dancer">
-          <KandyanDancer />
-        </div>
+        <div className="login-spot" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="login-dancer" src="/login-dancer.webp" alt="" width={460} height={478} />
         <p className="login-tag">Costume rental and dance classes</p>
       </section>
 
