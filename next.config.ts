@@ -15,6 +15,9 @@ const csp = [
   "font-src 'self' data:",
   "connect-src 'self'",
   "worker-src 'self'",
+  "media-src 'self'",
+  // The costume studio's Facebook page shown on the public website
+  "frame-src https://www.facebook.com",
   "manifest-src 'self'",
   "frame-ancestors 'none'",
   "base-uri 'self'",
@@ -54,11 +57,11 @@ const nextConfig: NextConfig = {
           // Camera is allowed for phone scanning / photos in the stock hub
           { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=(), usb=()" },
           { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
-          // A private business system: keep it out of search engines
-          { key: "X-Robots-Tag", value: "noindex, nofollow" },
           ...(https ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }] : []),
         ],
       },
+      // The systems stay out of search engines; only the public website ("/") is indexed
+      { source: "/:path+", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }, { key: "Service-Worker-Allowed", value: "/" }] },
     ];
   },

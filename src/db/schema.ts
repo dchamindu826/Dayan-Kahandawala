@@ -620,6 +620,28 @@ export const classes = pgTable(
   (t) => [index("classes_branch_idx").on(t.branchId)],
 );
 
+/** A class application sent from the public website, followed up by the class desk. */
+export const ENQUIRY_STATUS = ["new", "contacted", "joined", "closed"] as const;
+export const enquiries = pgTable(
+  "enquiries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: varchar("name", { length: 120 }).notNull(),
+    phone: varchar("phone", { length: 20 }).notNull(),
+    age: integer("age"),
+    grade: varchar("grade", { length: 40 }),
+    branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
+    classId: uuid("class_id").references(() => classes.id, { onDelete: "set null" }),
+    className: varchar("class_name", { length: 200 }),
+    note: varchar("note", { length: 500 }),
+    status: varchar("status", { length: 10, enum: ENQUIRY_STATUS }).notNull().default("new"),
+    handledBy: uuid("handled_by").references(() => users.id, { onDelete: "set null" }),
+    ipHash: varchar("ip_hash", { length: 64 }),
+    ...timestamps,
+  },
+  (t) => [index("enquiries_status_idx").on(t.status, t.createdAt)],
+);
+
 export const students = pgTable(
   "students",
   {

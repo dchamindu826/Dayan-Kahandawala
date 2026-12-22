@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 /*
  * Production hosts (NEXT_PUBLIC_ROOT_DOMAIN=dayankahandawaladance.com):
+ *   dayankahandawaladance.com        -> public website (academy landing page)
  *   dayankahandawaladance.com/login  -> login, system picker, account pages
  *   pos.…     -> /pos/*      class.… -> /classes/*      admin.… -> /admin/*
  * Locally (no root domain) the same pages are served at /pos, /classes and /admin.
@@ -13,7 +14,7 @@ const ROOT = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "";
 const PROTO = process.env.NEXT_PUBLIC_PROTOCOL || "https";
 const SUBS: Record<string, string> = { pos: "/pos", class: "/classes", admin: "/admin" };
 const SYSTEM_PATHS = Object.values(SUBS);
-const PUBLIC_FILES = /\.(?:png|jpg|jpeg|svg|ico|webp|webmanifest|js|css|txt|woff2?)$/;
+const PUBLIC_FILES = /\.(?:png|jpg|jpeg|svg|ico|webp|mp4|webmanifest|js|css|txt|woff2?)$/;
 const COOKIE = "dk_session";
 // Extra trusted addresses (e.g. this GitHub Codespace), from next.config.ts
 const EXTRA_ORIGINS = (process.env.ALLOWED_ORIGINS_LIST ?? "").split(",").filter(Boolean);
@@ -64,7 +65,8 @@ export function middleware(req: NextRequest) {
   }
 
   // ---- main domain (production) or localhost ----
-  if (url.pathname === "/") return NextResponse.redirect(new URL("/login", req.url));
+  // The public website lives at "/" on the main domain (and locally)
+  if (url.pathname === "/") return NextResponse.next();
   if (ROOT && SYSTEM_PATHS.some((p) => url.pathname === p || url.pathname.startsWith(`${p}/`))) {
     // System pages only on their own subdomain in production
     const [, first, ...rest] = url.pathname.split("/");

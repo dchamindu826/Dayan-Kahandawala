@@ -236,4 +236,7 @@ run `DATABASE_URL=… ops/backup.sh` from a PC now and then (Neon also keeps a s
 4. ✅ Classes: time table, QR class cards, offline student portal, attendance, fees + 80 mm receipts, reports, salaries, Dialog eSMS
 5. ✅ Hardening: security headers, backups with tested restore, health monitoring, load test, one-command test suite
 5b. ✅ Selling (rent-stock pieces, sale products, custom items), made-to-order jobs, damage with any amount
+5c. ✅ Public website at the main domain (from the academy's old landing page): video hero, directors,
+    gallery, classes, a class finder that reads the live time table, and applications that arrive in
+    Classes → Website enquiries. Sign-in is a glass card over the academy's stage video.
 6. Go live: free server now (`ops/setup-server.sh`), real VPS + domain later (`ops/MIGRATE.md`)
