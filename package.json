@@ -19,8 +19,8 @@
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
-    "@fontsource/cinzel": "^5.3.1",
-    "@fontsource/montserrat": "^5.3.1",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource/abhaya-libre": "^5.3.1",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
     "next": "15.5.29",
