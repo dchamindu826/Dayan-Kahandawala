@@ -60,6 +60,7 @@ export function middleware(req: NextRequest) {
     }
     if (url.pathname.startsWith(base)) return NextResponse.next();
     const rewritten = url.clone();
+    rewritten.protocol = "http:";
     rewritten.pathname = `${base}${url.pathname === "/" ? "" : url.pathname}`;
     return NextResponse.rewrite(rewritten);
   }
