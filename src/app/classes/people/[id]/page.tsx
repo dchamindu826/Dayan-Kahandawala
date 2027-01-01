@@ -10,6 +10,8 @@ import { lkr } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { systemLink } from "@/lib/urls";
 import { PageHead } from "@/components/AppShell";
+import ReprintQr from "../../cards/qr/ReprintQr";
+import "../../registrations/registrations.css";
 import ClassCard from "@/components/classes/ClassCard";
 import { StudentSheet, VoidFeeSheet } from "../../ClassForms";
 
@@ -103,6 +105,18 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
           <ClassCard code={s.code} name={s.name} grade={s.grade} branch={branch?.name ?? ""} />
           <p className="meta">Parent: {s.parentName ?? "—"} · {s.parentPhone ? formatPhone(s.parentPhone) : "no mobile"}{s.smsOn ? "" : " · SMS off"}</p>
           {s.notes && <p style={{ fontSize: 14 }}>{s.notes}</p>}
+          <ReprintQr id={s.id} sheetNo={s.qrSheetNo} />
+          {(s.fullName || s.whatsapp || s.phone || s.email || s.address || s.birthday || (s.details && Object.keys(s.details).length > 0)) && (
+            <details className="reg-raw" style={{ marginTop: 14 }}>
+              <summary>Registration details</summary>
+              <dl style={{ gridTemplateColumns: "1fr" }}>
+                {([["Full name", s.fullName], ["WhatsApp", s.whatsapp], ["Tele / mobile", s.phone ? formatPhone(s.phone) : null], ["E-mail", s.email], ["Address", s.address], ["Birthday and age", s.birthday]] as [string, string | null][])
+                  .filter(([, v]) => v)
+                  .concat(Object.entries(s.details ?? {}))
+                  .map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+              </dl>
+            </details>
+          )}
         </div>
       </div>
     </>

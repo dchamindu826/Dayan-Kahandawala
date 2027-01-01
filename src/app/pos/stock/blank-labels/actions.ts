@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
-import { assertPermission } from "@/lib/auth";
+import { assertPermission, getUser } from "@/lib/auth";
+import { parseAmount } from "@/lib/money";
+import { LabelError, stockInByLabels } from "@/lib/pos/label-stock";
 import { branchScope } from "@/lib/ledger";
 import { notifyPos } from "@/lib/pos/server";
 
@@ -79,42 +81,38 @@ export async function stockInScanned(_: LabelResult, fd: FormData): Promise<Labe
   const photoId = String(fd.get("photoId") || "") || null;
 
   try {
-    const id = await db.transaction(async (tx) => {
-      const labels = await tx.select().from(schema.qrLabels).where(inArray(schema.qrLabels.code, codes)).for("update");
-      const bad = codes.filter((c) => {
-        const l = labels.find((x) => x.code === c);
-        return !l || l.itemId || l.voidedAt;
-      });
-      if (bad.length) throw new Error(`Not a free label: ${bad.slice(0, 5).join(", ")}${bad.length > 5 ? ` and ${bad.length - 5} more` : ""}`);
-      const taken = await tx.select({ code: schema.costumeItems.code }).from(schema.costumeItems).where(inArray(schema.costumeItems.code, codes));
-      if (taken.length) throw new Error(`Already on a piece: ${taken.map((t) => t.code).slice(0, 5).join(", ")}`);
-      const partIds = [...new Set(lines.map((l) => l.partId))];
-      const parts = await tx.select({ id: schema.costumeParts.id }).from(schema.costumeParts).where(inArray(schema.costumeParts.id, partIds));
-      if (parts.length !== partIds.length) throw new Error("A piece type was removed");
-
-      const total = lines.reduce((a, l) => a + l.codes.length * l.costCents, 0);
-      const [b] = await tx
-        .insert(schema.stockBatches)
-        .values({ ref: String(fd.get("ref") || "").trim().slice(0, 60) || null, supplier: String(fd.get("supplier") || "").trim().slice(0, 120) || null, note: String(fd.get("note") || "").trim().slice(0, 1000) || null, branchId, photoId, totalCents: total, createdBy: user.id })
-        .returning({ id: schema.stockBatches.id });
-      const now = new Date();
-      for (const l of lines) {
-        const inserted = await tx
-          .insert(schema.costumeItems)
-          .values(l.codes.map((c) => ({ code: norm(c), partId: l.partId, branchId, batchId: b.id, costCents: l.costCents })))
-          .returning({ id: schema.costumeItems.id, code: schema.costumeItems.code });
-        await tx.insert(schema.itemMovements).values(inserted.map((it) => ({ itemId: it.id, type: "stock_in" as const, batchId: b.id, userId: user.id, note: "Scanned a stuck label" })));
-        for (const it of inserted) await tx.update(schema.qrLabels).set({ itemId: it.id, assignedAt: now }).where(eq(schema.qrLabels.code, it.code));
-      }
-      await tx.insert(schema.auditLog).values({ userId: user.id, system: "pos", action: "stock_in", entity: "batch", entityId: b.id, branchId, details: { pieces: codes.length, totalCents: total, byLabels: true, ref: fd.get("ref"), supplier: fd.get("supplier") } });
-      return b.id;
-    });
+    const id = await stockInByLabels(user, lines, { branchId, photoId, ref: String(fd.get("ref") || ""), supplier: String(fd.get("supplier") || ""), note: String(fd.get("note") || "") });
     await notifyPos();
     revalidatePath("/pos", "layout");
     return { ok: true, id, pieces: codes.length };
   } catch (e) {
-    const m = e instanceof Error ? e.message : "";
-    if (/^(Not a free label|Already on a piece|A piece type)/.test(m)) return { error: m };
+    if (e instanceof LabelError) return { error: e.message };
+    throw e;
+  }
+}
+
+/**
+ * A scanned label that is not on any piece yet: put it on a piece type right away.
+ * Used by the pop-up at the counter and in the stock hub. Returns an error instead of throwing.
+ */
+export async function allocateLabel(input: { code: string; partId: string; branchId: string | null; cost: string }): Promise<LabelResult> {
+  const user = await getUser();
+  if (!user || user.mustChangePassword || !user.permissions.includes("pos.stock")) return { error: "Only staff who manage stock can put a label on a piece. Ask a manager." };
+  const p = z.object({ code: z.string().trim().min(1).max(40), partId: z.string().uuid("Pick the piece type"), branchId: z.string().uuid().nullable() }).safeParse(input);
+  if (!p.success) return { error: p.error.issues[0].message };
+  const costCents = input.cost.trim() ? parseAmount(input.cost) : 0;
+  if (costCents === null) return { error: "Cost: enter an amount like 2500" };
+  const scope = branchScope(user);
+  if (p.data.branchId && scope && !scope.includes(p.data.branchId)) return { error: "You cannot add stock for that branch" };
+  const [{ n: branchCount }] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.branches);
+  if (branchCount > 0 && !p.data.branchId) return { error: "Pick the branch this piece is kept at" };
+  try {
+    const id = await stockInByLabels(user, [{ partId: p.data.partId, costCents, codes: [norm(p.data.code)] }], { branchId: p.data.branchId, note: "Label put on a piece from the pop-up" });
+    await notifyPos();
+    revalidatePath("/pos", "layout");
+    return { ok: true, id, pieces: 1 };
+  } catch (e) {
+    if (e instanceof LabelError) return { error: e.message };
     throw e;
   }
 }

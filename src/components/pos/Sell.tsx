@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { makeSale, type Item, type SaleLine } from "@/lib/pos/client/store";
 import { usePos } from "@/lib/pos/client/usePos";
 import { describe, fmtTime, lkr, openRentalOfItem } from "@/lib/pos/client/derive";
 import { normalizePhone } from "@/lib/phone";
 import { todayLK } from "@/lib/pos/rules";
 import { useScanner } from "./useScanner";
+import AllocateLabel from "./AllocateLabel";
 import { SaleReceiptModal } from "./Receipt";
 
 type Msg = { text: string; err?: boolean } | null;
@@ -67,9 +68,24 @@ export default function Sell() {
     if (it) return addPiece(it);
     const p = v.productByCode.get(c);
     if (p) return addProduct(p.id);
-    setMsg({ text: /^DK-\d+$/.test(c) ? `${c} — this label is not on a piece yet. Stock it in first (Stock in → Scan stuck labels).` : `${c} — not a piece or a product`, err: true });
+    if (/^DK-\d+$/.test(c)) {
+      setMsg({ text: `${c} — this label is not on a piece yet`, err: true });
+      return setAllocate(c);
+    }
+    setMsg({ text: `${c} — not a piece or a product`, err: true });
   }
   useScanner((c) => add(c));
+  // A blank label put on a piece from the pop-up goes on this bill once the piece has synced in
+  const [allocate, setAllocate] = useState<string | null>(null);
+  const [justAllocated, setJustAllocated] = useState<string | null>(null);
+  useEffect(() => {
+    if (justAllocated && v.itemByCode.has(justAllocated)) {
+      setJustAllocated(null);
+      add(justAllocated);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [justAllocated, v.itemByCode]);
+  const allocatePopup = allocate && <AllocateLabel key={allocate} code={allocate} onClose={() => setAllocate(null)} onDone={(c) => setJustAllocated(c)} />;
 
   function addCustom() {
     const description = custom.description.trim();
@@ -120,6 +136,7 @@ export default function Sell() {
 
   return (
     <>
+      {allocatePopup}
       <div className="pos-grid">
         <div style={{ display: "grid", gap: 16 }}>
           <div className="panel glass">

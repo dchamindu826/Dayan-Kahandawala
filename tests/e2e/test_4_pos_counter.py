@@ -6,7 +6,7 @@ out=[]
 def ok(c,m): out.append(("PASS " if c else "FAIL ")+m)
 def sql(q): return subprocess.run(["psql",os.environ["E2E_DATABASE_URL"],"-tAc",q],capture_output=True,text=True).stdout.strip()
 def login(pg):
-    pg.goto(B+"/login"); pg.fill("input[name=phone]","0771234567"); pg.fill("input[name=password]","local-test-pw"); pg.click("button[type=submit]"); pg.wait_for_load_state("networkidle")
+    pg.goto(B+"/login"); pg.fill("input[name=phone]","0771234567"); pg.fill("input[name=password]","local-test-pw"); pg.click("button[type=submit]"); pg.wait_for_url(lambda u: "/login" not in u, timeout=15000); pg.wait_for_load_state("domcontentloaded")
 def ready(pg):
     pg.wait_for_function("document.querySelector('.sync') && /Up to date|Offline/.test(document.querySelector('.sync').textContent)",timeout=20000)
 def scan(pg,code):

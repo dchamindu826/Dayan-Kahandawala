@@ -28,7 +28,7 @@ export default function AppShell({
   system,
   user,
   nav,
-  sideTop,
+  topBar,
   offline = false,
   children,
 }: {
@@ -36,7 +36,7 @@ export default function AppShell({
   user: SessionUser;
   nav: NavEntry[];
   /** Shown under the logo, e.g. the branch picker and sync state of the offline apps */
-  sideTop?: ReactNode;
+  topBar?: ReactNode;
   offline?: boolean;
   children: ReactNode;
 }) {
@@ -64,7 +64,6 @@ export default function AppShell({
           <img src="/logo.png" alt="Dayan Kahandawala" />
           <span>{TAGLINE[system]}</span>
         </a>
-        {sideTop}
         <Suspense fallback={<nav className="snav" />}>
           <SideNav root={root} overview={{ href: root, label: "Overview" }} entries={entries} />
         </Suspense>
@@ -114,7 +113,10 @@ export default function AppShell({
           )}
         </div>
       </aside>
-      <main className="content">{children}</main>
+      <main className="content">
+        {topBar && <div className="topbar no-print">{topBar}</div>}
+        {children}
+      </main>
     </div>
   );
 }

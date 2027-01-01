@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { classBranchScope } from "@/lib/classes/server";
 import ClassCard from "@/components/classes/ClassCard";
 import PrintButton from "@/components/PrintButton";
+import { systemLink } from "@/lib/urls";
 import "./cards.css";
 
 export const metadata = { title: "Class cards" };
@@ -38,7 +39,10 @@ export default async function Cards({ searchParams }: { searchParams: Promise<{ 
           <a href={q("")} className={thermal ? "" : "on"} style={{ padding: "6px 12px", borderRadius: 9, textDecoration: "none", fontWeight: 600, fontSize: 13, color: thermal ? "var(--muted)" : "var(--brand)", background: thermal ? "transparent" : "var(--card)" }}>A4 sheet (cut out)</a>
           <a href={q("thermal")} className={thermal ? "on" : ""} style={{ padding: "6px 12px", borderRadius: 9, textDecoration: "none", fontWeight: 600, fontSize: 13, color: thermal ? "var(--brand)" : "var(--muted)", background: thermal ? "var(--card)" : "transparent" }}>80 mm printer</a>
         </div>
-        <span style={{ marginLeft: "auto" }}><PrintButton label="Print cards" /></span>
+        <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
+          <a className="btn ghost" href={systemLink("classes", "/cards/qr")}>QR sheets (A4 PDF)</a>
+          <PrintButton label="Print cards" />
+        </span>
       </div>
       <div className={`cards ${thermal ? "thermal" : "a4"}`}>
         {rows.map(({ s, branch }) => <ClassCard key={s.id} code={s.code} name={s.name} grade={s.grade} branch={branch} />)}

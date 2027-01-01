@@ -679,9 +679,49 @@ export const students = pgTable(
     smsOn: boolean("sms_on").notNull().default(true),
     active: boolean("active").notNull().default(true),
     notes: text("notes"),
+    // From the registration form
+    fullName: varchar("full_name", { length: 200 }),
+    phone: varchar("phone", { length: 10 }),
+    whatsapp: varchar("whatsapp", { length: 20 }),
+    email: varchar("email", { length: 160 }),
+    address: varchar("address", { length: 300 }),
+    birthday: varchar("birthday", { length: 60 }),
+    // Everything else the form asks (parents, past training, district…), label → answer
+    details: jsonb("details").$type<Record<string, string>>(),
+    // The A4 QR sheet this student's code was printed on. Each student is printed once; a sheet can be printed again.
+    qrSheetNo: integer("qr_sheet_no"),
     ...timestamps,
   },
-  (t) => [index("students_branch_idx").on(t.branchId), index("students_updated_idx").on(t.updatedAt)],
+  (t) => [index("students_branch_idx").on(t.branchId), index("students_updated_idx").on(t.updatedAt), index("students_qr_sheet_idx").on(t.qrSheetNo)],
+);
+
+export const REG_STATUS = ["new", "saved", "dismissed"] as const;
+export const REG_SOURCES = ["form", "excel", "manual"] as const;
+
+/**
+ * A registration waiting in the inbox: from the Google Form, an Excel/CSV upload, or typed in.
+ * Staff check and complete the details, then save it as a student.
+ */
+export const registrations = pgTable(
+  "registrations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    source: varchar("source", { length: 8, enum: REG_SOURCES }).notNull(),
+    // Stops the same form answer or spreadsheet row coming in twice
+    dedupeKey: varchar("dedupe_key", { length: 64 }).notNull().unique(),
+    // The answers exactly as they came, question → answer
+    raw: jsonb("raw").$type<Record<string, string>>().notNull(),
+    // The editable fields, see REG_FIELDS in lib/classes/registrations
+    data: jsonb("data").$type<Record<string, string>>().notNull(),
+    branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
+    classId: uuid("class_id").references(() => classes.id, { onDelete: "set null" }),
+    status: varchar("status", { length: 10, enum: REG_STATUS }).notNull().default("new"),
+    studentId: uuid("student_id").references(() => students.id, { onDelete: "set null" }),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }),
+    handledBy: uuid("handled_by").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [index("registrations_status_idx").on(t.status, t.createdAt)],
 );
 
 export const enrolments = pgTable(

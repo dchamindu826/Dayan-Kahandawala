@@ -190,6 +190,7 @@ export function sync(): Promise<void> {
     emit();
     return Promise.resolve();
   }
+  const seen = new Set(outbox.map((o) => o.id));
   flushing = (async () => {
     status.syncing = true;
     emit();
@@ -215,6 +216,8 @@ export function sync(): Promise<void> {
       status.syncing = false;
       flushing = null;
       emit();
+      // A change made while this sync was pulling missed the push; send it now rather than at the next timer
+      if (status.online && !status.signedOut && outbox.some((o) => !seen.has(o.id))) setTimeout(() => void sync(), 0);
     }
   })();
   return flushing;

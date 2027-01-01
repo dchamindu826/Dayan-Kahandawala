@@ -29,7 +29,8 @@ const getDummyHash = async () => (dummyHash ??= await hashPassword("not-a-real-p
 
 export async function login(_: LoginState, fd: FormData): Promise<LoginState> {
   const rawPhone = String(fd.get("phone") || "");
-  const password = String(fd.get("password") || "");
+  // Copying a password often brings a space or line break with it
+  const password = String(fd.get("password") || "").trim();
   const phone = normalizePhone(rawPhone);
   if (!phone) return { error: "Enter your mobile number, e.g. 077 123 4567", phone: rawPhone };
   if (!password) return { error: "Enter your password", phone: rawPhone };
@@ -101,7 +102,7 @@ const pwSchema = z
 export async function changePassword(_: PwState, fd: FormData): Promise<PwState> {
   const user = await getUser();
   if (!user) redirect("/login");
-  const parsed = pwSchema.safeParse(Object.fromEntries(fd));
+  const parsed = pwSchema.safeParse({ current: String(fd.get("current") || "").trim(), next: String(fd.get("next") || ""), confirm: String(fd.get("confirm") || "") });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const [row] = await db.select({ hash: schema.users.passwordHash }).from(schema.users).where(eq(schema.users.id, user.id));
   if (!(await verifyPassword(parsed.data.current, row.hash))) return { error: "Current password is wrong" };

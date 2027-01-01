@@ -1,25 +1,28 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
+import { branchScope } from "@/lib/ledger";
 import { fullSets, partCounts } from "@/lib/pos/stock-queries";
 import { lkr } from "@/lib/money";
 import { systemLink } from "@/lib/urls";
 import { PageHead } from "@/components/AppShell";
-import { PartSheet, SetSheet } from "../../StockForms";
+import { DeleteStock, PartSheet, SetSheet } from "../../StockForms";
 
 export default async function SetPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser({ system: "pos", permission: "pos.stock" });
+  const user = await requireUser({ system: "pos", permission: "pos.stock" });
+  const scope = branchScope(user);
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const set = await db.query.costumeSets.findFirst({ where: eq(schema.costumeSets.id, id) });
   if (!set) notFound();
-  const [cat, cats, parts, counts] = await Promise.all([
+  const [cat, cats, parts, counts, branches] = await Promise.all([
     db.query.costumeCategories.findFirst({ where: eq(schema.costumeCategories.id, set.categoryId) }),
     db.select({ id: schema.costumeCategories.id, name: schema.costumeCategories.name }).from(schema.costumeCategories),
     db.select().from(schema.costumeParts).where(eq(schema.costumeParts.setId, id)).orderBy(asc(schema.costumeParts.name)),
     partCounts(),
+    db.select({ id: schema.branches.id, name: schema.branches.name }).from(schema.branches).where(scope ? inArray(schema.branches.id, scope) : undefined).orderBy(asc(schema.branches.name)),
   ]);
 
   return (
@@ -32,7 +35,8 @@ export default async function SetPage({ params }: { params: Promise<{ id: string
           <>
             <SetSheet set={set} categories={cats} />
             <Link className="btn ghost" href={systemLink("pos", `/stock/in?set=${id}`)}>Stock in</Link>
-            <PartSheet setId={id} />
+            <PartSheet setId={id} branches={branches} />
+            <DeleteStock kind="set" id={id} name={set.name} after={systemLink("pos", "/stock")} detail={parts.length ? `its ${parts.length} piece type${parts.length > 1 ? "s" : ""}` : undefined} />
           </>
         }
       />
@@ -79,6 +83,7 @@ export default async function SetPage({ params }: { params: Promise<{ id: string
                     <td className="num">{lkr(p.rentPerDayCents)}</td>
                     <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
                       <PartSheet part={p} setId={id} />{" "}
+                      <DeleteStock kind="part" id={p.id} name={p.name} />{" "}
                       <Link className="btn ghost sm" href={systemLink("pos", `/stock/items?part=${p.id}`)}>Pieces</Link>
                     </td>
                   </tr>

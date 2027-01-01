@@ -57,6 +57,13 @@
       "when": 1798801930166,
       "tag": "0007_qr_labels",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798821799932,
+      "tag": "0008_registrations",
+      "breakpoints": true
     }
   ]
 }

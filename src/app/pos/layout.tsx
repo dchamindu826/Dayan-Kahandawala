@@ -13,7 +13,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
   const user = await requireUser({ system: "pos" });
   const branchIds = user.isSuperAdmin ? [] : user.branchIds;
   return (
-    <AppShell system="pos" user={user} nav={APP_NAV.pos} offline sideTop={<CounterSide allowedBranchIds={branchIds} loginUrl={loginUrl(systemLink("pos", "/"))} />}>
+    <AppShell system="pos" user={user} nav={APP_NAV.pos} offline topBar={<CounterSide allowedBranchIds={branchIds} loginUrl={loginUrl(systemLink("pos", "/"))} />}>
       <InstallTags system="pos" />
       <PosProvider userId={user.id} branchIds={branchIds} pages={OFFLINE_PAGES.map((p) => systemLink("pos", p))} />
       <CounterIssues />

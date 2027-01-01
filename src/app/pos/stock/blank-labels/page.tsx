@@ -19,6 +19,7 @@ export default async function BlankLabelsPage() {
   ).rows;
   const free = batches.reduce((a, b) => a + b.total - b.used - b.voided, 0);
   const print = systemLink("pos", "/stock/blank-labels/print");
+  const pdf = systemLink("pos", "/stock/blank-labels/pdf");
 
   return (
     <>
@@ -28,11 +29,12 @@ export default async function BlankLabelsPage() {
         <div className="card glass">
           <h2>How it works</h2>
           <ol className="steps-list">
-            <li><b>Make labels</b> and print them on the 80 mm roll or an A4 sticker sheet.</li>
+            <li><b>Make labels.</b> You get an A4 PDF of 2 × 2 cm QR codes with cut lines. Print it yourself or give it to a print shop (print at 100%, not “fit to page”).</li>
+            <li><b>Cut them out</b> on the dashed lines. Each code keeps a 5 mm white border.</li>
             <li><b>Stick one on each piece</b> when the costumes arrive or are made.</li>
             <li>Open <b>Stock in → Scan stuck labels</b>, pick the piece type and scan each label. The piece is in stock with that code.</li>
           </ol>
-          <MakeLabels printBase={print} />
+          <MakeLabels printBase={print} pdfBase={pdf} />
         </div>
         <div className="card glass" style={{ overflowX: "auto" }}>
           <h2>Printed runs</h2>
@@ -51,8 +53,9 @@ export default async function BlankLabelsPage() {
                       <td className="num">{b.used}</td>
                       <td className="num">{left}</td>
                       <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                        {left > 0 && <a className="btn ghost sm" href={`${print}?batch=${b.batch_no}&only=free`}>Print free ({left})</a>}{" "}
-                        <a className="btn ghost sm" href={`${print}?batch=${b.batch_no}`}>Print all</a>
+                        {left > 0 && left < b.total && <a className="btn ghost sm" href={`${pdf}?batch=${b.batch_no}&only=free`} target="_blank" rel="noopener">PDF of free ({left})</a>}{" "}
+                        <a className="btn ghost sm" href={`${pdf}?batch=${b.batch_no}`} target="_blank" rel="noopener">A4 PDF</a>{" "}
+                        <a className="btn ghost sm" href={`${print}?batch=${b.batch_no}`}>80 mm</a>
                       </td>
                     </tr>
                   );

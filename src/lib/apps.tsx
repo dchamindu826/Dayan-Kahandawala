@@ -60,6 +60,7 @@ export const APP_NAV: Record<SystemKey, NavEntry[]> = {
       subs: [
         { href: "/timetable", label: "Time table", permission: "classes.classes" },
         { href: "/cards", label: "Class cards", permission: "classes.people" },
+        { href: "/cards/qr", label: "Student QR sheets", permission: "classes.people" },
       ],
     },
     {
@@ -68,6 +69,7 @@ export const APP_NAV: Record<SystemKey, NavEntry[]> = {
       subs: [
         { href: "/people", label: "Students", permission: "classes.people" },
         { href: "/people?tab=teachers", label: "Teachers", permission: "classes.people" },
+        { href: "/registrations", label: "Registrations", permission: "classes.people" },
         { href: "/enquiries", label: "Website enquiries", permission: "classes.people" },
       ],
     },

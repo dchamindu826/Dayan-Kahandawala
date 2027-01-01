@@ -4,13 +4,13 @@ import { useActionState } from "react";
 import { keepValues } from "@/lib/keep-form";
 import { changePassword } from "../../login/actions";
 
-export default function PasswordForm() {
+export default function PasswordForm({ first }: { first?: boolean }) {
   const [state, action, pending] = useActionState(changePassword, undefined);
   return (
     <form onSubmit={keepValues(action)} className="login-form" noValidate>
       <label className="field">
-        <span>Current password</span>
-        <input className="input" type="password" name="current" autoComplete="current-password" />
+        <span>{first ? "One-time password from the admin" : "Current password"}</span>
+        <input className="input" type="password" name="current" autoComplete="current-password" autoFocus placeholder={first ? "e.g. kandy-4821-ves" : undefined} />
       </label>
       <label className="field">
         <span>New password</span>

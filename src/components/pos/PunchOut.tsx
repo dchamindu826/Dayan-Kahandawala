@@ -7,6 +7,7 @@ import { usePos } from "@/lib/pos/client/usePos";
 import { describe, lite, lkr, loyaltyOf, openRentalOfItem } from "@/lib/pos/client/derive";
 import { normalizePhone } from "@/lib/phone";
 import { useScanner } from "./useScanner";
+import AllocateLabel from "./AllocateLabel";
 import { ReceiptModal } from "./Receipt";
 
 const DEFAULT_DAYS = 3;
@@ -42,7 +43,11 @@ export default function PunchOut() {
     if (!c) return;
     if (c.startsWith("B-")) return setMsg({ text: `${c} is a bill. Use Punch in to return it.`, err: true });
     const it = v.itemByCode.get(c);
-    if (!it) return setMsg({ text: /^DK-\d+$/.test(c) ? `${c} — this label is not on a piece yet. Stock it in first (Stock in → Scan stuck labels).` : `${c} — not in the stock list`, err: true });
+    if (!it && /^DK-\d+$/.test(c)) {
+      setMsg({ text: `${c} — this label is not on a piece yet`, err: true });
+      return setAllocate(c);
+    }
+    if (!it) return setMsg({ text: `${c} — not in the stock list`, err: true });
     if (cart.includes(it.id)) return setMsg({ text: `${c} is already on this bill`, err: true });
     if (it.status !== "in_stock") {
       const r = it.status === "rented" ? openRentalOfItem(v, it.id) : undefined;
@@ -53,6 +58,17 @@ export default function PunchOut() {
     setMsg({ text: `Added ${c} · ${describe(v, it).name}` });
   }
   useScanner((c) => add(c));
+  // A blank label put on a piece from the pop-up goes on this bill once the piece has synced in
+  const [allocate, setAllocate] = useState<string | null>(null);
+  const [justAllocated, setJustAllocated] = useState<string | null>(null);
+  useEffect(() => {
+    if (justAllocated && v.itemByCode.has(justAllocated)) {
+      setJustAllocated(null);
+      add(justAllocated);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [justAllocated, v.itemByCode]);
+  const allocatePopup = allocate && <AllocateLabel key={allocate} code={allocate} onClose={() => setAllocate(null)} onDone={(c) => setJustAllocated(c)} />;
 
   const sets = useMemo(() => v.sets.filter((s) => v.parts.some((p) => p.setId === s.id)), [v.sets, v.parts]);
   const pool = v.parts.filter((p) => !p.setId);
@@ -148,6 +164,7 @@ export default function PunchOut() {
 
   return (
     <>
+      {allocatePopup}
       <div className="pos-grid">
         <div style={{ display: "grid", gap: 16 }}>
           <div className="panel glass">

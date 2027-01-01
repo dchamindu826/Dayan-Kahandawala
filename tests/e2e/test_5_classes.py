@@ -9,7 +9,7 @@ def gw():
     try: return [json.loads(l) for l in open(os.environ.get("E2E_SMS_LOG","/tmp/fake-sms.jsonl"))]
     except FileNotFoundError: return []
 def login(pg,phone="0771234567",pw="local-test-pw"):
-    pg.goto(B+"/login"); pg.fill("input[name=phone]",phone); pg.fill("input[name=password]",pw); pg.click("button[type=submit]"); pg.wait_for_load_state("networkidle")
+    pg.goto(B+"/login"); pg.fill("input[name=phone]",phone); pg.fill("input[name=password]",pw); pg.click("button[type=submit]"); pg.wait_for_url(lambda u: "/login" not in u, timeout=15000); pg.wait_for_load_state("domcontentloaded")
 def save(pg,btn):
     pg.click(f".sheet button:has-text('{btn}')"); pg.wait_for_selector(".sheet",state="detached",timeout=10000)
 def ready(pg): pg.wait_for_function("document.querySelector('.sync') && /Up to date|Offline/.test(document.querySelector('.sync').textContent)",timeout=20000)

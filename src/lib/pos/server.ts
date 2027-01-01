@@ -64,6 +64,14 @@ export async function pull(since: string | null) {
       .where(changed(schema.products)),
     db.select().from(schema.sales).where(gte(schema.sales.updatedAt, salesAfter)),
   ]);
+  // Ids of every category, set and piece type still there, so devices drop ones deleted in the stock hub
+  const [liveCats, liveSets, liveParts] = since
+    ? await Promise.all([
+        db.select({ id: schema.costumeCategories.id }).from(schema.costumeCategories),
+        db.select({ id: schema.costumeSets.id }).from(schema.costumeSets),
+        db.select({ id: schema.costumeParts.id }).from(schema.costumeParts),
+      ])
+    : [null, null, null];
   const saleLines = sales.length ? await db.select().from(schema.saleLines).where(inArray(schema.saleLines.saleId, sales.map((s) => s.id))) : [];
   const lines = rentals.length
     ? await db.select().from(schema.rentalItems).where(inArray(schema.rentalItems.rentalId, rentals.map((r) => r.id)))
@@ -74,6 +82,7 @@ export async function pull(since: string | null) {
   return {
     serverTime,
     full: !since,
+    live: liveCats && liveSets && liveParts ? { categories: liveCats.map((r) => r.id), sets: liveSets.map((r) => r.id), parts: liveParts.map((r) => r.id) } : null,
     categories,
     sets,
     parts,

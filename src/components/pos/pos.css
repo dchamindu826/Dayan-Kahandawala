@@ -102,3 +102,23 @@
 .chip.ord-delivered, .chip.ord-returned { background: var(--mag); color: #fff; }
 .chip.ord-closed { background: var(--ok-bg); color: var(--ink); }
 .chip.ord-cancelled { background: var(--late-bg); color: var(--bad-ink); }
+.made-run { margin-top: 14px; padding: 14px 16px; border-radius: 16px; background: var(--ok-bg, #e8f6ee); border: 1px solid var(--line); }
+.made-run strong { display: block; font-size: 15px; }
+.made-run .meta { margin: 2px 0 10px; }
+.made-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+/* New piece: optional stuck-label scan */
+.label-scan { margin-top: 16px; border: 1px dashed var(--line); border-radius: 16px; }
+.label-scan-head { display: flex; width: 100%; align-items: center; gap: 12px; padding: 12px 14px; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.label-scan-head span { flex: 1; display: grid; gap: 2px; }
+.label-scan-head em { font-style: normal; font-size: 12px; color: var(--muted); font-weight: 600; margin-left: 4px; }
+.label-scan-head small { color: var(--muted); font-size: 12.5px; }
+.label-scan-head b { font-size: 20px; color: var(--brand-ink); }
+.label-scan-body { padding: 0 14px 14px; }
+.code-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.code-chips .chip { cursor: pointer; border: 0; font: 600 12.5px var(--font); }
+.bad-text { color: var(--bad-ink) !important; }
+.btn.danger-link { color: var(--bad-ink); }
+/* Stock hub search */
+.stock-search { display: flex; gap: 8px; margin: 0 0 18px; max-width: 560px; }
+.stock-search .input { flex: 1; }
+.found-piece { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 14px 16px; margin-bottom: 18px; }

@@ -1,0 +1,26 @@
+.reg-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; }
+.reg-bar .meta { margin-right: auto; }
+.reg-table-card { padding: 4px; overflow-x: auto; }
+.reg-table { min-width: 1280px; }
+.reg-table th { white-space: nowrap; font-size: 12.5px; }
+.reg-table td { padding: 4px 6px; vertical-align: top; }
+.reg-table .tick { width: 34px; text-align: center; }
+.reg-table .tick input { width: 17px; height: 17px; margin-top: 8px; }
+.reg-table .cell { width: 100%; min-width: 120px; height: 34px; padding: 0 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; font: 500 13.5px var(--font); color: var(--ink); }
+.reg-table select.cell { min-width: 150px; }
+.reg-table .cell:hover { border-color: var(--line); }
+.reg-table .cell:focus { outline: none; border-color: var(--brand); background: var(--card); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent); }
+.reg-table .cell-ro { display: block; padding: 8px 8px; font-size: 13.5px; }
+.reg-table tr.edited > td:first-child { box-shadow: inset 3px 0 0 var(--sun); }
+.reg-table tr.bad > td { background: color-mix(in srgb, var(--bad) 8%, transparent); }
+.reg-side { white-space: nowrap; }
+.reg-side .meta { font-size: 11.5px; margin-top: 4px; }
+.reg-note td { padding-top: 0; font-size: 12.5px; color: var(--warn-ink); }
+.reg-more td { background: var(--soft); border-radius: 12px; padding: 14px 16px; }
+.reg-more-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px 14px; }
+.reg-raw { margin-top: 12px; font-size: 12.5px; }
+.reg-raw summary { cursor: pointer; font-weight: 600; color: var(--brand-ink); }
+.reg-raw dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 6px 14px; margin: 10px 0 0; }
+.reg-raw dt { color: var(--muted); font-size: 11.5px; }
+.reg-raw dd { margin: 0; }
+.form-link .code-box { width: 100%; height: auto; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; padding: 10px; border-radius: 12px; }

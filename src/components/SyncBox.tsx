@@ -2,7 +2,7 @@
 
 type State = { ready: boolean; signedOut: boolean; online: boolean; syncing: boolean; pending: number; last: string };
 
-/** Branch picker and sync state, shown in the sidebar of the POS and the Class dashboard. */
+/** Branch picker and sync state, a slim card at the top of every POS and Class dashboard screen. */
 export default function SyncBox({
   branches,
   branchId,
@@ -51,7 +51,10 @@ export default function SyncBox({
         {s.signedOut ? (
           <a className="btn sm" href={loginUrl}>Sign in</a>
         ) : (
-          <button type="button" className="linkbtn" onClick={onSync} disabled={s.syncing || !s.online}>Sync now</button>
+          <button type="button" className="btn ghost sm syncbtn" onClick={onSync} disabled={s.syncing || !s.online}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={s.syncing ? "spin" : undefined}><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12A9 9 0 0 1 18.5 5.8" /><path d="M21 4v5h-5M3 20v-5h5" /></svg>
+            Sync now
+          </button>
         )}
       </div>
     </div>

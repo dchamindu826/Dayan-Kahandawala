@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { keepValues } from "@/lib/keep-form";
 import Sheet from "@/components/Sheet";
 import { createUser, resetPassword, updateUser, type FormResult } from "../actions";
@@ -103,15 +103,16 @@ function ResetForm({ id, close }: { id: string; close: () => void }) {
 }
 
 function TempPassword({ state, close }: { state: NonNullable<FormResult>; close: () => void }) {
+  const [copied, setCopied] = useState(false);
   return (
     <div>
       <div className="alert ok">{state.message}</div>
-      <p style={{ color: "var(--muted)", marginBottom: 6 }}>One-time password (shown only now — give it to the user):</p>
+      <p style={{ color: "var(--muted)", marginBottom: 6 }}>One-time password (shown only now — give it to the user). On first sign-in they type it once more and then pick their own password.</p>
       <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: ".04em", padding: "14px 16px", borderRadius: 12, background: "var(--field)", border: "1px dashed var(--brand-2)", userSelect: "all" }}>
         {state.tempPassword}
       </div>
       <div className="form-foot">
-        <button type="button" className="btn ghost" onClick={() => navigator.clipboard?.writeText(state.tempPassword!)}>Copy</button>
+        <button type="button" className="btn ghost" onClick={() => navigator.clipboard?.writeText(state.tempPassword!).then(() => setCopied(true))}>{copied ? "Copied" : "Copy"}</button>
         <button type="button" className="btn" onClick={close}>Done</button>
       </div>
     </div>

@@ -8,6 +8,7 @@ import { assertPermission, audit } from "@/lib/auth";
 import { branchScope } from "@/lib/ledger";
 import { parseAmount } from "@/lib/money";
 import { notifyPos } from "@/lib/pos/server";
+import { LabelError, stockInByLabels } from "@/lib/pos/label-stock";
 
 export type StockResult = { ok?: boolean; error?: string; id?: string } | undefined;
 const fail = (error: string): StockResult => ({ error });
@@ -135,9 +136,73 @@ export async function savePart(_: StockResult, fd: FormData): Promise<StockResul
     await audit({ userId: user.id, system: "pos", action: "piece_updated", entity: "part", entityId: id, details: v });
     return done(id);
   }
+  // Optional: labels scanned in the same form go on pieces of this new type straight away
+  let labels: string[] = [];
+  try {
+    labels = z.array(z.string().trim().min(1).max(40)).max(500).parse(JSON.parse(String(fd.get("labels") || "[]")));
+  } catch {
+    return fail("The scanned labels could not be read. Scan them again.");
+  }
+  const branchId = String(fd.get("branchId") || "") || null;
+  const costCents = money("Cost of each piece").safeParse(fd.get("labelCost") ?? "");
+  if (labels.length) {
+    if (!costCents.success) return fail(costCents.error.issues[0].message);
+    const scope = branchScope(user);
+    if (branchId && scope && !scope.includes(branchId)) return fail("You cannot add stock for that branch");
+    const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.branches);
+    if (n > 0 && !branchId) return fail("Pick the branch the scanned pieces are kept at");
+  }
   const [r] = await db.insert(schema.costumeParts).values(v).returning({ id: schema.costumeParts.id });
   await audit({ userId: user.id, system: "pos", action: "piece_created", entity: "part", entityId: r.id, details: v });
+  if (labels.length && costCents.success) {
+    try {
+      await stockInByLabels(user, [{ partId: r.id, costCents: costCents.data, codes: labels }], { branchId, note: "Labels scanned while adding the piece type" });
+    } catch (e) {
+      // The piece type is kept; only the labels were refused
+      if (e instanceof LabelError) {
+        await done(r.id);
+        return fail(`Piece added, but the labels were not: ${e.message}. Use Stock in → Scan stuck labels.`);
+      }
+      throw e;
+    }
+  }
   return done(r.id);
+}
+
+// ---------------- delete ----------------
+/** Remove a category, set or piece type. Refused while any piece of it is in the stock records. */
+export async function deleteStock(_: StockResult, fd: FormData): Promise<StockResult> {
+  const user = await assertPermission("pos.stock");
+  const p = z.object({ kind: z.enum(["category", "set", "part"]), id: z.string().uuid() }).safeParse(Object.fromEntries(fd));
+  if (!p.success) return fail("Nothing to delete");
+  const { kind, id } = p.data;
+  if (await hasItems(kind, id)) {
+    return fail(
+      kind === "part"
+        ? "Pieces of this type are in the stock records (with their QR codes and rent history), so it can't be deleted. Retire the pieces instead."
+        : `Pieces of this ${kind} are in the stock records, so it can't be deleted. Retire the pieces instead.`,
+    );
+  }
+  let name = "";
+  await db.transaction(async (tx) => {
+    if (kind === "part") {
+      const [r] = await tx.delete(schema.costumeParts).where(eq(schema.costumeParts.id, id)).returning({ name: schema.costumeParts.name });
+      name = r?.name ?? "";
+    } else if (kind === "set") {
+      await tx.delete(schema.costumeParts).where(eq(schema.costumeParts.setId, id));
+      const [r] = await tx.delete(schema.costumeSets).where(eq(schema.costumeSets.id, id)).returning({ name: schema.costumeSets.name });
+      name = r?.name ?? "";
+    } else {
+      const sets = await tx.select({ id: schema.costumeSets.id }).from(schema.costumeSets).where(eq(schema.costumeSets.categoryId, id));
+      if (sets.length) await tx.delete(schema.costumeParts).where(inArray(schema.costumeParts.setId, sets.map((s) => s.id)));
+      await tx.delete(schema.costumeSets).where(eq(schema.costumeSets.categoryId, id));
+      const [r] = await tx.delete(schema.costumeCategories).where(eq(schema.costumeCategories.id, id)).returning({ name: schema.costumeCategories.name });
+      name = r?.name ?? "";
+    }
+  });
+  if (!name) return fail("Already deleted");
+  await audit({ userId: user.id, system: "pos", action: `${kind === "part" ? "piece" : kind}_deleted`, entity: kind, entityId: id, details: { name } });
+  return done(id);
 }
 
 // ---------------- stock in ----------------

@@ -4,7 +4,9 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { keepValues } from "@/lib/keep-form";
 import { useRouter } from "next/navigation";
 import Sheet from "@/components/Sheet";
-import { saveCategory, savePart, saveSet, setItemStatus, type StockResult } from "./actions";
+import { useScanner } from "@/components/pos/useScanner";
+import { checkLabel } from "./blank-labels/actions";
+import { deleteStock, saveCategory, savePart, saveSet, setItemStatus, type StockResult } from "./actions";
 
 type Opt = { id: string; name: string };
 
@@ -145,15 +147,15 @@ function SetForm({ set, categories, categoryId, close, openBase }: { set?: SetT;
 
 // ---------------- part ----------------
 type PartT = { id: string; setId: string | null; name: string; code: string; kind: "costume" | "jewellery"; qtyPerSet: number; valueCents: number; rentPerDayCents: number; photoId: string | null };
-export function PartSheet({ part, setId, jewellery }: { part?: PartT; setId: string | null; jewellery?: boolean }) {
+export function PartSheet({ part, setId, jewellery, branches = [] }: { part?: PartT; setId: string | null; jewellery?: boolean; branches?: Opt[] }) {
   const label = part ? "Edit" : jewellery ? "+ Jewellery type" : "+ Add piece";
   return (
     <Sheet trigger={label} title={part ? `Edit ${part.name}` : jewellery ? "New jewellery type" : "New piece for this set"} className={part ? "btn ghost sm" : "btn"}>
-      {(close) => <PartForm part={part} setId={setId} jewellery={jewellery} close={close} />}
+      {(close) => <PartForm part={part} setId={setId} jewellery={jewellery} branches={branches} close={close} />}
     </Sheet>
   );
 }
-function PartForm({ part, setId, jewellery, close }: { part?: PartT; setId: string | null; jewellery?: boolean; close: () => void }) {
+function PartForm({ part, setId, jewellery, branches, close }: { part?: PartT; setId: string | null; jewellery?: boolean; branches: Opt[]; close: () => void }) {
   const [state, action, pending] = useActionState<StockResult, FormData>(savePart, undefined);
   useDone(state, close);
   return (
@@ -178,8 +180,125 @@ function PartForm({ part, setId, jewellery, close }: { part?: PartT; setId: stri
         <label className="field"><span>Rent per day (Rs.)</span><input className="input" name="rentPerDayCents" inputMode="decimal" defaultValue={rs(part?.rentPerDayCents)} placeholder="Suggested on bills" /></label>
         <div className="field full"><span>Photo (optional — the set photo is used if empty)</span><PhotoInput initial={part?.photoId} /></div>
       </div>
+      {!part && <LabelScan branches={branches} />}
       <Err state={state} />
       <Foot close={close} pending={pending} label={part ? "Save piece" : "Add piece"} />
+    </form>
+  );
+}
+
+/**
+ * Optional part of "new piece": scan the labels already stuck on pieces of this type,
+ * so they are in stock as soon as the piece type is saved.
+ */
+function LabelScan({ branches }: { branches: Opt[] }) {
+  const [open, setOpen] = useState(false);
+  const [codes, setCodes] = useState<string[]>([]);
+  const [typed, setTyped] = useState("");
+  const [msg, setMsg] = useState<{ text: string; err?: boolean } | null>(null);
+  async function add(raw: string) {
+    const c = raw.trim().toUpperCase();
+    if (!c) return;
+    setOpen(true);
+    if (codes.includes(c)) return setMsg({ text: `${c} is already on the list`, err: true });
+    try {
+      const r = await checkLabel(c);
+      if (r.status === "free") {
+        setCodes((x) => [...x, c]);
+        setMsg({ text: `${c} added` });
+      } else if (r.status === "used") setMsg({ text: `${c} is already on a piece${r.piece ? ` (${r.piece})` : ""}`, err: true });
+      else if (r.status === "void") setMsg({ text: `${c} was replaced and can't be used again`, err: true });
+      else setMsg({ text: `${c} is not one of our blank labels`, err: true });
+    } catch {
+      setMsg({ text: "Could not check the label. Check the internet and scan again.", err: true });
+    }
+  }
+  useScanner((c) => add(c));
+  return (
+    <div className="label-scan">
+      <input type="hidden" name="labels" value={JSON.stringify(codes)} />
+      <button type="button" className="label-scan-head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <span>
+          <strong>Scan stuck QR labels</strong> <em>optional</em>
+          <small>{codes.length ? `${codes.length} label${codes.length > 1 ? "s" : ""} ready to go on pieces of this type` : "Already stuck labels on these pieces? Scan them now and they go straight into stock."}</small>
+        </span>
+        <b aria-hidden>{open ? "−" : "+"}</b>
+      </button>
+      {open && (
+        <div className="label-scan-body">
+          <div style={{ display: "flex", gap: 8 }}>
+            <input
+              className="input"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  add(typed);
+                  setTyped("");
+                }
+              }}
+              placeholder="Scan with the QR scanner, or type DK-000123 and press Enter"
+              aria-label="Label code"
+            />
+          </div>
+          {msg && <p className={`meta ${msg.err ? "bad-text" : ""}`} role="status" style={{ margin: "8px 0 0" }}>{msg.text}</p>}
+          {codes.length > 0 && (
+            <div className="code-chips">
+              {codes.map((c) => (
+                <button key={c} type="button" className="chip" onClick={() => setCodes((x) => x.filter((y) => y !== c))} title="Remove">{c} ×</button>
+              ))}
+            </div>
+          )}
+          <div className="form-grid" style={{ marginTop: 10 }}>
+            {branches.length > 1 ? (
+              <label className="field"><span>Kept at branch</span>
+                <select className="input" name="branchId" defaultValue="">
+                  <option value="" disabled>Pick the branch</option>
+                  {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+              </label>
+            ) : (
+              <input type="hidden" name="branchId" value={branches[0]?.id ?? ""} />
+            )}
+            <label className="field"><span>Cost of each piece (Rs.)</span><input className="input" name="labelCost" inputMode="decimal" placeholder="Optional" /></label>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Delete with a confirm step. The server refuses while pieces of it are in the stock records. */
+export function DeleteStock({ kind, id, name, detail, after }: { kind: "category" | "set" | "part"; id: string; name: string; detail?: string; after?: string }) {
+  const what = kind === "part" ? "piece type" : kind;
+  return (
+    <Sheet trigger="Delete" title={`Delete ${name}?`} className="btn ghost sm danger-link">
+      {(close) => <DeleteForm kind={kind} id={id} what={what} detail={detail} after={after} close={close} />}
+    </Sheet>
+  );
+}
+function DeleteForm({ kind, id, what, detail, after, close }: { kind: string; id: string; what: string; detail?: string; after?: string; close: () => void }) {
+  const [state, action, pending] = useActionState<StockResult, FormData>(deleteStock, undefined);
+  const router = useRouter();
+  useEffect(() => {
+    if (state?.ok) {
+      close();
+      if (after) router.push(after);
+      else router.refresh();
+    }
+  }, [state, close, router, after]);
+  return (
+    <form onSubmit={keepValues(action)} noValidate>
+      <input type="hidden" name="kind" value={kind} />
+      <input type="hidden" name="id" value={id} />
+      <p style={{ marginTop: 0 }}>This removes the {what}{detail ? ` and ${detail}` : ""}. It can&apos;t be undone.</p>
+      <p className="meta">If any piece of it is already in stock (with a QR code), it can&apos;t be deleted. Retire those pieces instead, so the rent history stays.</p>
+      <Err state={state} />
+      <div className="form-foot">
+        <button type="button" className="btn ghost" onClick={close}>Keep it</button>
+        <button className="btn danger" disabled={pending}>{pending ? "Deleting…" : `Delete ${what}`}</button>
+      </div>
     </form>
   );
 }

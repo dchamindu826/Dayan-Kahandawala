@@ -5,7 +5,7 @@ B=os.environ.get("E2E_BASE","http://localhost:3300")
 out=[]
 def ok(c,m): out.append(("PASS " if c else "FAIL ")+m)
 def login(pg):
-    pg.goto(B+"/login"); pg.fill("input[name=phone]","0771234567"); pg.fill("input[name=password]","local-test-pw"); pg.click("button[type=submit]"); pg.wait_for_load_state("networkidle")
+    pg.goto(B+"/login"); pg.fill("input[name=phone]","0771234567"); pg.fill("input[name=password]","local-test-pw"); pg.click("button[type=submit]"); pg.wait_for_url(lambda u: "/login" not in u, timeout=15000); pg.wait_for_load_state("domcontentloaded")
 def save(pg,btn):
     pg.click(f".sheet button:has-text('{btn}')"); pg.wait_for_selector(".sheet",state="detached",timeout=10000)
 with sync_playwright() as p:

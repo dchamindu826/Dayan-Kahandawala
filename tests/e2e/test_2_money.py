@@ -7,7 +7,7 @@ def ok(c,m): out.append(("PASS " if c else "FAIL ")+m)
 today=(datetime.datetime.now(datetime.UTC).replace(tzinfo=None)+datetime.timedelta(hours=5,minutes=30)).date()
 d=lambda n:(today-datetime.timedelta(days=n)).isoformat()
 def login(pg,phone,pw):
-    pg.goto(B+"/login"); pg.fill("input[name=phone]",phone); pg.fill("input[name=password]",pw); pg.click("button[type=submit]"); pg.wait_for_load_state("networkidle")
+    pg.goto(B+"/login"); pg.fill("input[name=phone]",phone); pg.fill("input[name=password]",pw); pg.click("button[type=submit]"); pg.wait_for_url(lambda u: "/login" not in u, timeout=15000); pg.wait_for_load_state("domcontentloaded")
 def sheet_save(pg,btn):
     pg.click(f".sheet button:has-text('{btn}')"); pg.wait_for_selector(".sheet",state="detached",timeout=8000)
 with sync_playwright() as p:
