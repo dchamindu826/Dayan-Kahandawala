@@ -6,13 +6,16 @@ import { lkr } from "@/lib/money";
 import { systemLink } from "@/lib/urls";
 import { PageHead } from "@/components/AppShell";
 import StockTabs from "../StockTabs";
+import Link from "next/link";
 import StockInForm from "./StockInForm";
+import ScanInForm from "./ScanInForm";
 
 export const metadata = { title: "Stock in" };
 
-export default async function StockInPage({ searchParams }: { searchParams: Promise<{ set?: string }> }) {
+export default async function StockInPage({ searchParams }: { searchParams: Promise<{ set?: string; mode?: string }> }) {
   const user = await requireUser({ system: "pos", permission: "pos.stock" });
   const sp = await searchParams;
+  const scan = sp.mode === "scan";
   const [cats, sets, parts, branches, batches] = await Promise.all([
     db.select().from(schema.costumeCategories).orderBy(asc(schema.costumeCategories.name)),
     db.select().from(schema.costumeSets).orderBy(asc(schema.costumeSets.code)),
@@ -37,10 +40,21 @@ export default async function StockInPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHead title="Stock in" sub="New pieces get their own QR codes. Print the labels right after saving." />
+      <PageHead title="Stock in" sub={scan ? "Scan the blank labels already stuck on the pieces." : "New pieces get their own QR codes. Print the labels right after saving."} />
       <StockTabs on="/stock/in" />
+      <div className="seg" role="tablist" aria-label="How to stock in" style={{ width: "fit-content", marginBottom: 14 }}>
+        <Link href={systemLink("pos", "/stock/in")} className={scan ? "" : "on"}>Make new codes</Link>
+        <Link href={systemLink("pos", "/stock/in?mode=scan")} className={scan ? "on" : ""}>Scan stuck labels</Link>
+      </div>
       {groups.length === 0 ? (
         <div className="empty glass"><strong>Nothing to stock in yet</strong><p>Create a set and its pieces in the Stock hub first.</p></div>
+      ) : scan ? (
+        <ScanInForm
+          groups={groups.map((g) => ({ id: g.id, label: g.label, parts: g.parts.map((p) => ({ id: p.id, name: p.name, valueCents: p.valueCents })) }))}
+          branches={branches}
+          itemsHref={systemLink("pos", "/stock/items")}
+          labelsHref={systemLink("pos", "/stock/blank-labels")}
+        />
       ) : (
         <StockInForm groups={groups} branches={branches} initialGroup={sp.set} labelsBase={systemLink("pos", "/stock/labels?batch=")} />
       )}

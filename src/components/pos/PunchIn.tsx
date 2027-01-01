@@ -49,7 +49,7 @@ export default function PunchIn({ initialBill }: { initialBill?: string }) {
       return setMsg({ text: `Bill ${c} opened. Scan each piece that came back.` });
     }
     const it = v.itemByCode.get(c);
-    if (!it) return setMsg({ text: `${c} — not in the stock list`, err: true });
+    if (!it) return setMsg({ text: /^DK-\d+$/.test(c) ? `${c} — this label is not on a piece yet. Stock it in first (Stock in → Scan stuck labels).` : `${c} — not in the stock list`, err: true });
     const bill = r?.items.some((l) => l.itemId === it.id && !l.returnedAt && !l.missing) ? r : openRentalOfItem(v, it.id);
     if (!bill) return setMsg({ text: `${c} is not out on any open bill`, err: true });
     if (!r || bill.id !== r.id) {

@@ -67,7 +67,7 @@ export default function Sell() {
     if (it) return addPiece(it);
     const p = v.productByCode.get(c);
     if (p) return addProduct(p.id);
-    setMsg({ text: `${c} — not a piece or a product`, err: true });
+    setMsg({ text: /^DK-\d+$/.test(c) ? `${c} — this label is not on a piece yet. Stock it in first (Stock in → Scan stuck labels).` : `${c} — not a piece or a product`, err: true });
   }
   useScanner((c) => add(c));
 

@@ -28,6 +28,7 @@ export const APP_NAV: Record<SystemKey, NavEntry[]> = {
         { href: "/stock/in", label: "Stock in", permission: "pos.stock" },
         { href: "/stock/items", label: "All pieces", permission: "pos.stock" },
         { href: "/stock/products", label: "Sale products", permission: "pos.stock" },
+        { href: "/stock/blank-labels", label: "Blank QR labels", permission: "pos.stock" },
       ],
     },
     {

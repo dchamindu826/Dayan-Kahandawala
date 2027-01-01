@@ -42,7 +42,7 @@ export default function PunchOut() {
     if (!c) return;
     if (c.startsWith("B-")) return setMsg({ text: `${c} is a bill. Use Punch in to return it.`, err: true });
     const it = v.itemByCode.get(c);
-    if (!it) return setMsg({ text: `${c} — not in the stock list`, err: true });
+    if (!it) return setMsg({ text: /^DK-\d+$/.test(c) ? `${c} — this label is not on a piece yet. Stock it in first (Stock in → Scan stuck labels).` : `${c} — not in the stock list`, err: true });
     if (cart.includes(it.id)) return setMsg({ text: `${c} is already on this bill`, err: true });
     if (it.status !== "in_stock") {
       const r = it.status === "rented" ? openRentalOfItem(v, it.id) : undefined;

@@ -367,3 +367,7 @@ a.bt:hover { filter: brightness(1.04); }
 .chip.enq-contacted { background: var(--today-bg); color: var(--ink); }
 .chip.enq-joined { background: var(--ok-bg); color: var(--ink); }
 .chip.enq-closed { background: var(--soft); color: var(--muted); }
+.seg a { display: inline-flex; align-items: center; height: 34px; padding: 0 12px; border-radius: 8px; font: 600 14px var(--font); color: var(--muted); text-decoration: none; }
+.seg a.on { background: var(--mag); color: #fff; }
+.steps-list { margin: 0; padding-left: 20px; display: grid; gap: 10px; color: var(--muted); }
+.steps-list b { color: var(--ink); }

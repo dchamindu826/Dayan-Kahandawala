@@ -1,0 +1,16 @@
+/* A line to write on by hand, so staff can note the piece before it is scanned in */
+.label .line, .blank-sticker .line { margin-top: 2mm; font-size: 7.5pt; color: #444; border-bottom: 1px solid #999; padding-bottom: 1mm; min-width: 32mm; }
+
+/* A4 sheet of 24 stickers: 3 across, 8 down, 70 x 37 mm each */
+.blank-a4 { display: grid; grid-template-columns: repeat(3, 70mm); grid-auto-rows: 37mm; gap: 0; width: 210mm; background: #fff; }
+.blank-sticker { display: flex; align-items: center; gap: 2.5mm; padding: 2.5mm 3mm; color: #000; border: 1px dashed #ccc; overflow: hidden; }
+.blank-sticker .stk-brand { font-size: 6.5pt; font-weight: 700; letter-spacing: .06em; }
+.blank-sticker .stk-code { font: 700 11pt var(--font); margin: .5mm 0; }
+.blank-sticker svg { width: 24mm !important; height: 24mm !important; }
+.blank-sticker > span { width: 24mm !important; height: 24mm !important; flex: none; }
+
+@media print {
+  /* Pin the sheet to the paper's corner so the stickers line up with the die-cut sheet */
+  .blank-a4 { position: absolute; top: 0; left: 0; margin: 0; }
+  .blank-sticker { border: 0; break-inside: avoid; }
+}

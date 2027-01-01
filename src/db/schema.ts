@@ -297,7 +297,27 @@ export const costumeItems = pgTable(
   (t) => [index("items_part_idx").on(t.partId), index("items_status_idx").on(t.status), index("items_updated_idx").on(t.updatedAt)],
 );
 
-export const MOVE_TYPES = ["stock_in", "rent_out", "return_in", "damaged", "repaired", "lost", "found", "retired", "sold", "unsold"] as const;
+/**
+ * Blank QR labels printed before the stock arrives. They are stuck on the pieces and
+ * scanned during stock-in; the label's code then becomes the piece's code.
+ */
+export const qrLabels = pgTable(
+  "qr_labels",
+  {
+    code: varchar("code", { length: 40 }).primaryKey(),
+    batchNo: integer("batch_no").notNull(),
+    itemId: uuid("item_id")
+      .unique()
+      .references(() => costumeItems.id, { onDelete: "set null" }),
+    assignedAt: timestamp("assigned_at", { withTimezone: true }),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("qr_labels_batch_idx").on(t.batchNo)],
+);
+
+export const MOVE_TYPES = ["stock_in", "rent_out", "return_in", "damaged", "repaired", "lost", "found", "retired", "sold", "unsold", "relabel"] as const;
 
 export const itemMovements = pgTable(
   "item_movements",

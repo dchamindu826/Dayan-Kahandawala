@@ -7,6 +7,7 @@ import { lkr } from "@/lib/money";
 import { PageHead } from "@/components/AppShell";
 import StockTabs from "../StockTabs";
 import { ItemStatusSheet } from "../StockForms";
+import Relabel from "../blank-labels/Relabel";
 
 export const metadata = { title: "All pieces" };
 
@@ -60,7 +61,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
                 <td><span className={`chip st-${i.status}`}>{STATUS[i.status]}</span>{i.note && <div className="meta">{i.note}</div>}</td>
                 <td>{branch ?? "—"}</td>
                 <td className="num">{lkr(i.costCents)}</td>
-                <td style={{ textAlign: "right" }}><ItemStatusSheet id={i.id} code={i.code} status={i.status} /></td>
+                <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>{i.status !== "sold" && <Relabel id={i.id} code={i.code} />} <ItemStatusSheet id={i.id} code={i.code} status={i.status} /></td>
               </tr>
             ))}
           </tbody>
